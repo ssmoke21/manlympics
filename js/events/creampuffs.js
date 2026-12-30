@@ -36,9 +36,14 @@
 
     A gauge under the tray shows the cream going in, with a green band where
     this puff wants to end up and red where it lets go. The shell swells as it
-    fills and shudders once it is past what it can hold, so a blowout is never
-    a surprise. Stop short and you lose points in proportion; go past the red
+    fills and shudders once it is past what it can hold. Stop short and you lose points in proportion; go past the red
     and the puff is worth nothing at all.
+
+    THE CREAM DOES NOT COME AT A STEADY SPEED. It builds up for as long as you
+    hold, and every puff starts faster than the last. At one slow constant speed
+    this round was a formality: you could be a fifth of a second out and still
+    be in the green, twelve times running. Now you have to let go a touch before
+    it gets there, and what worked on puff three is late by puff ten.
 
   NO CLOCK AT ALL. This one never had one in the brief either. (There is a
   long idle bail-out on each puff purely so the event cannot hang for ever if
@@ -52,7 +57,9 @@
                          scores zero.
     MIN_PUFF ........... anything smaller is a dud. Lower = more forgiving.
     GHOST_TIME ......... how long you get to look at the target.
-    FILL_RATE .......... how fast cream goes in. Slower = easier to stop well.
+    FILL_RATE .......... how fast cream goes in on the first puff.
+    FILL_RATE_LAST ..... and on the twelfth. Slower = easier to stop well.
+    FILL_SURGE ......... how much it speeds up while you hold. 0 = steady.
     FILL_TOLERANCE ..... half the width of the green band. Bigger = easier.
     FILL_ZERO .......... how far off the mark scores nothing at all.
     BURST_MARGIN ....... how much you can overfill before it goes.
@@ -93,10 +100,12 @@ ML.events.creampuffs = (function () {
     // band. What makes it a test rather than a metronome is that the band
     // sits wherever YOUR puff needs it to - a big one holds more cream - so
     // the mark moves every time and the piping you did decides where.
-    FILL_RATE: 0.42,         // cream units a second while held
-    FILL_TOLERANCE: 0.09,    // half width of the green band, in cream units
-    FILL_ZERO: 0.30,         // how far off the mark before it scores nothing
-    BURST_MARGIN: 0.22,      // overfill by more than this and it goes
+    FILL_RATE: 0.45,         // cream units a second, as the first puff starts
+    FILL_RATE_LAST: 0.80,    // and as the last one does
+    FILL_SURGE: 0.8,         // each second held adds this much again
+    FILL_TOLERANCE: 0.055,   // half width of the green band, in cream units
+    FILL_ZERO: 0.18,         // how far off the mark before it scores nothing
+    BURST_MARGIN: 0.13,      // overfill by more than this and it goes
     MIN_CAPACITY: 0.12,      // even a mean little puff holds something
     SWELL: 0.25,             // how much the shell grows as the cream goes in
     GAUGE_X: 78, GAUGE_Y: 150, GAUGE_W: 164, GAUGE_H: 9,
@@ -122,6 +131,12 @@ ML.events.creampuffs = (function () {
       'A TINY BLOB IS A DUD AND SCORES NOTHING.'
     ]
   };
+
+  // Cream units a second, for puff i after `held` seconds of holding.
+  function flowAt(i, held) {
+    var start = ML.lerp(CONFIG.FILL_RATE, CONFIG.FILL_RATE_LAST, i / (CONFIG.PUFFS - 1));
+    return start * (1 + CONFIG.FILL_SURGE * held);
+  }
 
   // ================================================================= sprites
   var SIZE_STEPS = 18;
@@ -234,6 +249,7 @@ ML.events.creampuffs = (function () {
 
       fill: 0,
       filling: false,
+      held: 0,              // how long SPACE has been down on this puff
       fills: [],            // {amount, burst, cap, fill}
 
       pipeScore: 0, fillScore: 0, consistency: 0, accuracy: 0,
@@ -346,7 +362,7 @@ ML.events.creampuffs = (function () {
       } else {
         ML.sfx.play('blip');
       }
-      s.fill = 0; s.filling = false; s.idle = 0;
+      s.fill = 0; s.filling = false; s.held = 0; s.idle = 0;
       s.settle = CONFIG.SETTLE;
       s.idx++;
       if (s.idx >= CONFIG.PUFFS) scoreFilling();
@@ -381,7 +397,8 @@ ML.events.creampuffs = (function () {
         ML.sfx.play('pour');
       }
       if (s.filling) {
-        s.fill += CONFIG.FILL_RATE * dt;
+        s.fill += flowAt(s.idx, s.held) * dt;
+        s.held += dt;
         // straining before it goes, so the blowout is never a surprise
         if (s.fill > capOf(s.idx) + CONFIG.FILL_TOLERANCE) {
           if (Math.random() < 0.5) {
@@ -602,8 +619,8 @@ ML.events.creampuffs = (function () {
           var duds = countDuds();
           ML.font.drawTextCentered('NOW FILL THEM' + (duds ? '    DUDS ' + duds : ''),
             160, 88, P.AMBER, ctx);
-          ML.font.drawTextCentered('HOLD SPACE. EACH PUFF HOLDS WHAT ITS', 160, 100, P.STEEL, ctx);
-          ML.font.drawTextCentered('SIZE ALLOWS. STOP IN THE GREEN.', 160, 109, P.STEEL, ctx);
+          ML.font.drawTextCentered('STOP IN THE GREEN. IT COMES FASTER', 160, 100, P.STEEL, ctx);
+          ML.font.drawTextCentered('EVERY PUFF. BIG ONES HOLD MORE.', 160, 109, P.STEEL, ctx);
         }
 
         if (s.phase === 'title') {
@@ -620,5 +637,5 @@ ML.events.creampuffs = (function () {
     };
   }
 
-  return { scene: scene, CONFIG: CONFIG, name: TITLE.name, key: 'creampuffs' };
+  return { scene: scene, CONFIG: CONFIG, flowAt: flowAt, name: TITLE.name, key: 'creampuffs' };
 })();

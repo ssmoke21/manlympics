@@ -164,7 +164,7 @@ weight it uses. There are no tuning numbers buried anywhere else.
 | Cut Above | `js/events/mowing.js` | `FUEL_MAX` (bigger = easier), `BURN_DRIVE` (smaller = easier), `CUT_RADIUS` (wider deck = easier), `TURN_RATE`/`TURN_LOW` (how tightly it corners). `FUEL_NEEDS_COVERAGE` stops "mow half, keep the petrol". **Straight lines are not scored** - see below |
 | Death Grip | `js/events/jaropening.js` | The `JARS` table is the whole difficulty dial — how many inputs each jar needs and how many seconds of grip you get. Then `READY_TIME` (longer look at the sequence) and `SLIP_STALL` |
 | Back It In | `js/events/parking.js` | `BAY_LENGTH` (bigger = easier), `MAX_STEER` (more lock = tighter circle = easier), `WHEELBASE`, `SHUNTS` (allowance per attempt). `BUMP_PENALTY`/`KERB_PENALTY` for what a clout costs |
-| Choux Business | `js/events/creampuffs.js` | `SD_ZERO` (bigger = consistency judged more kindly), `PIPE_RATE` (slower = easier to control), `GHOST_TIME`, `MIN_PUFF` (smaller than this is a dud worth nothing). Filling: `FILL_RATE` (slower = easier to stop well), `FILL_TOLERANCE` (width of the green band), `BURST_MARGIN` (how far you can overfill). The 70/30 split is `CONSISTENCY_WEIGHT`/`ACCURACY_WEIGHT` |
+| Choux Business | `js/events/creampuffs.js` | `SD_ZERO` (bigger = consistency judged more kindly), `PIPE_RATE` (slower = easier to control), `GHOST_TIME`, `MIN_PUFF` (smaller than this is a dud worth nothing). Filling: `FILL_RATE` and `FILL_RATE_LAST` (speed on the first and twelfth puff; slower = easier to stop well), `FILL_SURGE` (how much it speeds up while you hold), `FILL_TOLERANCE` (width of the green band), `BURST_MARGIN` (how far you can overfill). The 70/30 split is `CONSISTENCY_WEIGHT`/`ACCURACY_WEIGHT` |
 | *the rivals* | `js/opponents.js` | Everything is in the `TUNING` block. `BASE` is the blunt dial for the whole field. `DUKE_MIN`/`DUKE_MAX` are his flat band and **must move with `BASE`**, or he wins by default once the others come down. `WEIGHTS` says which stats each event rewards (each row must total 1.0); quirks are one small function each in `QUIRKS` |
 | *records* | `js/records.js` | Which keys are kept and what the overall total is out of |
 | *the tournament* | `js/tournament.js` | `MEDAL_POINTS`, `EVENT_ORDER`, the pacing of the reveals (`REVEAL_GAP`, `TICKER_TIME`, `ROW_SLIDE`) and the announcer (`ANNOUNCE_TIME`, and the `SHOUTS` table) |
@@ -299,9 +299,9 @@ whole tournaments while the strength of the field was swept:
 
 | | average score | wins | podium |
 |---|---|---|---|
-| careless | 423 | 0% | 0% |
-| **mid-table** | **607** | **~45%** | 100% |
-| good | 766 | 100% | 100% |
+| careless | 404 | 0% | 0% |
+| **mid-table** | **595** | **~50%** | 100% |
+| good | 758 | 100% | 100% |
 
 which is the brief's target of a decent player winning roughly half the time.
 The field averages **507** across the eight events at this setting.

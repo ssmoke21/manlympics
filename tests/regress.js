@@ -142,7 +142,12 @@ console.log('\n--- Choux Business cannot be tapped through ---');
     for (let i = 0; i < 12; i++) { step(holdFrames, { space: true }); step(24); }
     let n = 0;
     step(125);                                  // the card between rounds
-    while (score === null && n < 60) { step(88, { space: true }); step(22); n++; }
+    const { flowAt, CONFIG: C } = ML.events.creampuffs;
+    while (score === null && n < 60) {          // let go when this one is full
+      let frames = 0, f = 0;
+      while (n < 12 && f < holdFrames / 60 * C.PIPE_RATE) { f += flowAt(n, frames / 60) / 60; frames++; }
+      step(frames || 60, { space: true }); step(22); n++;
+    }
     return score;
   };
   const tapped = play(3), honest = play(68);

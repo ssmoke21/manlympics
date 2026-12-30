@@ -283,14 +283,16 @@ console.log('\n--- how good do you have to be? ---');
    These three profiles are not guesses about how a person plays. Each number is
    what a bot driving the REAL event scored in that event's own harness - the
    bottom, middle and upper tiers of the skill curves those harnesses print.
+   Choux Business was then lowered by what creampuffs.js measured when filling
+   was made harder.
 */
 {
   const CASUAL = { chopping: 327, grilling: 468, pouring: 414, mowing: 593,
-    jaropening: 268, parking: 384, creampuffs: 598, groceries: 328 };
+    jaropening: 268, parking: 384, creampuffs: 448, groceries: 328 };
   const DECENT = { chopping: 475, grilling: 813, pouring: 610, mowing: 652,
-    jaropening: 526, parking: 519, creampuffs: 736, groceries: 521 };
+    jaropening: 526, parking: 519, creampuffs: 640, groceries: 521 };
   const GOOD = { chopping: 604, grilling: 997, pouring: 742, mowing: 745,
-    jaropening: 820, parking: 705, creampuffs: 854, groceries: 658 };
+    jaropening: 820, parking: 705, creampuffs: 796, groceries: 658 };
   const scorer = p => key => Math.round(Math.max(0, Math.min(1000,
     p[key] + (Math.random() * 2 - 1) * 0.09 * p[key])));
 
