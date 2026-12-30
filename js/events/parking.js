@@ -130,20 +130,35 @@ ML.events.parking = (function () {
         var wx = x - CC, wy = y - CC;
         var lx = wx * cos + wy * sin;          // into car space, nose at +x
         var ly = -wx * sin + wy * cos;
+        lx = Math.round(lx * 1000) / 1000;     // or straight edges come out ragged
+        ly = Math.round(ly * 1000) / 1000;
         if (Math.abs(lx) > hl || Math.abs(ly) > hw) continue;
         /*
            Paint order matters: the cabin and glass are INSET, so the body colour
            still shows along the flanks, nose and tail. Letting them span the
            whole width left every car a featureless grey slab.
+
+           The two ends have to be impossible to mix up, because which way you
+           steer depends on it. So the cabin sits well back, and:
+             NOSE  long striped bonnet, rounded corners, white headlights, and a
+                   big pale windscreen
+             TAIL  stubby and square, a dark bumper with pink lights, and a thin
+                   dark rear window
+           None of those may be the colour of the bodywork. The tail lights once
+           were, on the player's car, and simply vanished.
         */
+        var side = Math.abs(ly);
+        var corner = (hl - lx) + (hw - side);
+        if (corner < 3) continue;                                       // rounded nose
         var c = body;
         var inset = Math.abs(ly) <= hw - 3;
-        if (inset && lx > -5 && lx < 6) c = roof;                       // roof
-        else if (inset && lx >= 6 && lx < 11) c = '3';                  // windscreen
-        else if (inset && lx <= -5 && lx > -10) c = '3';                // rear window
-        if (lx > hl - 3 && Math.abs(ly) < hw - 2) c = 'c';              // headlights
-        if (lx < -hl + 3 && Math.abs(ly) < hw - 2) c = 'd';             // tail lights
-        if (Math.abs(lx) > hl - 1 || Math.abs(ly) > hw - 1) c = '0';    // panel edge
+        if (inset && lx > -9 && lx < 1) c = roof;                       // roof
+        else if (side <= hw - 2 && lx >= 1 && lx < 6) c = '5';          // windscreen
+        else if (inset && lx <= -9 && lx > -12) c = '1';                // rear window
+        if (lx >= 7 && lx < hl - 4 && side >= 1 && side < 3) c = '4';   // bonnet stripes
+        if (lx > hl - 1 || side > hw - 1 || corner < 4.5) c = '0';      // panel edge
+        else if (lx > hl - 4) c = side >= 4 ? '4' : '1';                // headlights, grille
+        if (lx < -hl + 3) c = side >= 4 && side < 8 ? 'f' : '0';        // bumper, tail lights
         g[y][x] = c;
       }
     }

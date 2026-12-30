@@ -249,7 +249,7 @@ function playTournament(opts) {
 
     } else if (key === 'tournament_result') {
       const rows = readEventRows();
-      const verdict = seen.centered.find(c => /^YOU FINISHED /.test(c.s) || /^P1 \d/.test(c.s));
+      const verdict = seen.centered.find(c => /^YOU FINISHED /.test(c.s) || /^PLAYER 1 \d/.test(c.s));
       if (verdict && rows && rows.every(r => r.score !== null)) {
         log.results.push({ header: head, rows, verdict: verdict.s });
         press('enter');

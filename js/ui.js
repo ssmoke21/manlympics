@@ -316,7 +316,8 @@ ML.ui = (function () {
         if (r === 'locked') note = 1.6;
         if (r === 'go') {
           var pick = m.items[m.sel];
-          if (pick.players) ML.tournament.begin(pick.players);
+          if (pick.players === 2) ML.engine.replace(ML.tournament.nameScene());
+          else if (pick.players) ML.tournament.begin(pick.players);
           else if (pick.records) ML.engine.replace(recordsScene());
           else ML.engine.replace(eventSelectScene());
         }

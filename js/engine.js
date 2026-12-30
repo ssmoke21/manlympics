@@ -41,20 +41,33 @@ ML.input = (function () {
   };
 
   var down = {}, pressed = {}, released = {}, anyPressedFlag = false;
+  var typing = false, typed = [];      // see textMode() below
 
   function nameOf(e) {
     return MAP[e.code] || KEYMAP[e.key] || null;
   }
 
+  // While a name is being typed every letter is just a letter, so M and N must
+  // not reach the sound shortcuts. '\b' stands for backspace.
+  function takeText(e) {
+    if (e.ctrlKey || e.metaKey || e.altKey || !e.key) return;
+    if (e.key === 'Backspace') { typed.push('\b'); e.preventDefault(); }
+    else if (e.key.length === 1) {
+      if (!e.repeat) typed.push(e.key);
+      e.preventDefault();              // some browsers open a search box on ' and /
+    }
+  }
+
   function onDown(e) {
     var k = nameOf(e);
+    if (typing) takeText(e);
     if (SWALLOW[e.code] || k === 'space' || k === 'enter') e.preventDefault();
     if (!k) return;
     ML.sfx.unlock();
     if (!down[k]) { pressed[k] = true; anyPressedFlag = true; }
-    if (k === 'n' && !down[k] && ML.music) ML.music.toggle();
+    if (k === 'n' && !down[k] && !typing && ML.music) ML.music.toggle();
     down[k] = true;
-    if (k === 'm') ML.sfx.toggleMute();
+    if (k === 'm' && !typing) ML.sfx.toggleMute();
   }
 
   function onUp(e) {
@@ -80,9 +93,15 @@ ML.input = (function () {
     justReleased: function (k) { return !!released[k]; },
     anyPressed: function () { return anyPressedFlag; },
 
+    // A scene that wants typed text turns this on when it opens and off when it
+    // closes, and reads typed() once per update.
+    textMode: function (on) { typing = !!on; typed = []; },
+    typed: function () { return typed; },
+
     // Called at the end of every fixed update step.
     endFrame: function () {
       pressed = {}; released = {}; anyPressedFlag = false;
+      typed.length = 0;
     }
   };
 })();

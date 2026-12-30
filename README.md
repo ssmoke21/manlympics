@@ -39,7 +39,8 @@ In the two player tournament the players take turns, so they share one set of
 controls rather than splitting the keyboard.
 
 `Enter` confirms on menus. `Escape` pauses. `M` mutes everything, and
-`N` switches off just the music and leaves the effects on.
+`N` switches off just the music and leaves the effects on. Neither does anything
+while you are typing a name.
 
 Each event opens with a card giving its rules and controls. It **waits for**
 **Space** rather than timing out, so there is as long as you like to read it.
@@ -62,7 +63,8 @@ No event needs anything beyond the direction keys plus one action button.
   post their scores - so it is an eight way table, which is why the points run
   down to 1 for eighth. **Both players use the same controls**, arrows and space,
   because they never play at once. The two are told apart by colour throughout:
-  player one pink, player two orange.
+  player one pink, player two orange. Each types a name before it starts; names
+  are remembered on that machine, and leaving one blank gives PLAYER 1 or 2.
 - **Free Play.** Pick any single event and chase a personal best. The result
   screen drops you straight back on the event list, because in Free Play you
   are almost always going again. The list shows your best score beside each

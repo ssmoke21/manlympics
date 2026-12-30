@@ -43,6 +43,7 @@ EVENTS.forEach(f => load('js/events/' + f + '.js'));
 // the particle pool is made by engine.init, which wants a real canvas
 ML.engine.spawn = ML.engine.burst = () => {};
 
+const realInput = ML.input;
 let held = {}, taps = {};
 ML.input = {
   isDown: k => !!held[k], justPressed: k => !!taps[k], justReleased: () => false,
@@ -236,6 +237,107 @@ console.log('\n--- the Free Play list ---');
   ok(cursorOn(look()) === '4 CUT ABOVE', 'and comes back to the one you just played', '(' + cursorOn(look()) + ')');
   ML.records.bestFor = bestFor;
   ML.font.drawText = dt; ML.font.drawTextShadow = ds; ML.font.drawTextCentered = dc; ML.font.drawTextShadowCentered = dsc;
+}
+
+console.log('\n--- names, with the real keyboard code ---');
+{
+  const botInput = ML.input, stored = {}, on = {};
+  const oldStore = global.localStorage;
+  global.localStorage = { getItem: k => (k in stored ? stored[k] : null), setItem: (k, v) => { stored[k] = v; }, removeItem() {} };
+  global.addEventListener = (n, f) => { on[n] = f; };
+  ML.input = realInput;
+  ML.input.init();
+  const tick = () => { ML.engine.top().update(1 / 60); ML.input.endFrame(); };
+  const code = k => (k === ' ' ? 'Space' : k.length > 1 ? k : 'Key' + k.toUpperCase());
+  const hit = (k, extra) => {
+    const e = Object.assign({ key: k, code: code(k), preventDefault() {} }, extra);
+    on.keydown(e); tick(); on.keyup(e);
+  };
+  const type = s => s.split('').forEach(c => hit(c));
+  const T = ML.tournament, humans = () => T.competitors().filter(c => c.isPlayer).map(c => c.name).join();
+  const openNames = () => { T.abandon(); ML.engine.reset(ML.ui.modeScene()); hit('ArrowDown'); hit('Enter'); };
+  const shows = () => {
+    const out = [], dc = ML.font.drawTextCentered;
+    ML.font.drawTextCentered = s => out.push(s);
+    ML.engine.top().draw(anything());
+    ML.font.drawTextCentered = dc;
+    return out;
+  };
+
+  const sound = () => ML.sfx.isMuted() + '/' + ML.music.isOn();
+  const before = sound();
+  openNames();
+  ok(ML.engine.top().key === 'names', 'two players are asked who they are');
+  type('Norman'); hit('Enter');
+  ok(!T.active(), 'both of them, before anything starts');
+  type('mim'); hit('Enter');
+  ok(T.active() && humans() === 'NORMAN,MIM', 'and the tournament uses the names', '(' + humans() + ')');
+  ok(sound() === before, 'typing M and N does not touch the sound');
+  hit('n');
+  ok(sound() !== before, 'and N works again afterwards');
+  hit('n');
+
+  openNames(); hit('Enter'); hit('Enter');
+  ok(humans() === 'NORMAN,MIM', 'names are remembered, and Enter keeps them');
+  openNames(); type('Jo'); hit('Enter'); hit('Backspace'); hit('Enter');
+  ok(humans() === 'JO,PLAYER 2', 'typing replaces one, and a blank falls back', '(' + humans() + ')');
+
+  openNames(); type('sam'); hit('Enter'); type('SAM'); hit('Enter');
+  ok(!T.active() && shows().includes('SAM IS ALREADY PLAYING'), 'two people cannot share a name');
+  hit('Backspace'); hit('Enter');
+  ok(humans() === 'SAM,SA', 'and can fix it', '(' + humans() + ')');
+  openNames(); type('stalin'); hit('Enter');
+  ok(shows().includes('STALIN IS ALREADY PLAYING'), 'nor take one of the rivals');
+
+  openNames(); type(' Big  Zo\u00eb#Longname'); hit('Enter'); hit('Escape'); hit('Enter'); type('x'); hit('Enter');
+  ok(humans() === 'BIG ZOELON,X', 'spaces, accents, symbols and length are tidied, and Escape steps back', '(' + humans() + ')');
+  openNames(); hit('Escape');
+  ok(!ML.engine.top().key && !T.active(), 'Escape from the first name goes back to the menu');
+
+  // the longest names there can be, on every screen that shows them
+  T.begin(2, ['WWWWWWWWWW', 'MMMMMMMMMM']);
+  const s = T.snapshot(), wide = [];
+  T.competitors().forEach((c, i) => { for (let r = 0; r < 8; r++) { s.raw[c.id][r] = 900 - i * 100; s.flags[c.id][r] = {}; s.rolled[r] = true; } });
+  const real = {};
+  for (const f of ['drawTextCentered', 'drawTextShadowCentered']) {
+    real[f] = ML.font[f];
+    ML.font[f] = (str, cx) => { const h = ML.font.width(str) / 2; if (cx - h < 10 || cx + h > 310) wide.push(str); };
+  }
+  const look = (sc, n) => { ML.engine.reset(sc); for (let i = 0; i < n; i++) tick(); ML.engine.top().draw(anything()); };
+  s.round = 3; look(T.announcerScene(), 5);
+  s.turn = 0; look(T.eventResultScene({ score: 900 }), 5);
+  look(T.eventResultScene({ score: 800 }), 900);
+  look(T.standingsScene(), 60);
+  s.round = 7; look(T.podiumScene(), 300);
+  Object.assign(ML.font, real);
+  ok(!wide.length, 'the longest names fit on every screen', wide.join(' / '));
+
+  T.abandon();
+  ML.input = botInput; global.localStorage = oldStore;
+}
+
+console.log('\n--- the car in Back It In ---');
+{
+  // count colours in the front and back quarter of the car, at 0 degrees
+  const made = {}, add = ML.sprites.add;
+  ML.sprites.add = (n, rows) => { made[n] = rows; };
+  load('js/events/parking.js');
+  ML.events.parking.scene({ mode: 'freeplay' });
+  ML.sprites.add = add;
+  const ends = rows => {
+    const n = {}, t = {};
+    rows.forEach(r => r.split('').forEach((c, x) => {
+      if (c === ' ') return;
+      if (x > 22 + 12) n[c] = (n[c] || 0) + 1;
+      if (x < 22 - 12) t[c] = (t[c] || 0) + 1;
+    }));
+    return { n, t };
+  };
+  const e = ends(made.pk_car0);
+  ok(e.n['4'] > 10 && !e.t['4'], 'has white headlights at the front only');
+  ok(e.t.f > 10 && !e.n.f, 'and pink tail lights at the back only');
+  ok(Object.keys(made).filter(k => /^pk_/.test(k)).every(k => made[k].join('').includes('f') && made[k].join('').includes('4')),
+    'at every angle, and on the parked cars too');
 }
 
 console.log(fails ? '\n' + fails + ' FAILURE(S)\n' : '\nall assertions passed\n');
