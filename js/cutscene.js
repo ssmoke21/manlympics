@@ -52,15 +52,15 @@ ML.cutscene = (function () {
   var DOING = {
     arnold: { pose: '_up', prop: 'grillOverhead',
       caption: 'HE DOES NOT NEED THE TROLLEY.' },
-    hugo: { pose: '_swing', prop: 'hedge',
+    hugo: { pose: '_swing', prop: 'hedge', held: true,
       caption: 'THE HEDGE IS A PERFECT CUBE.' },
     hulk: { pose: '_up', prop: 'wreckage',
       caption: 'THE FENCE WAS THERE THIS MORNING.' },
-    stalin: { pose: '_idle0', prop: 'clipboard',
+    stalin: { pose: '_swing', prop: 'clipboard', held: true,
       caption: 'HE IS MEASURING SOMETHING AGAIN.' },
     butkus: { pose: '_swing', prop: 'flowerbed',
       caption: 'HE DID NOT SEE THE FLOWERBED.' },
-    duke: { pose: '_idle0', prop: 'sax',
+    duke: { pose: '_swing', prop: 'sax', held: true,
       caption: 'NOBODY ASKED HIM TO PLAY.' }
   };
 
@@ -167,7 +167,8 @@ ML.cutscene = (function () {
     hedge: function (ctx, fx, gy, t) {
       ML.drawSprite('cs_hedge', fx + 14, gy - 26, null, ctx);
       var snip = Math.round(Math.sin(t * 9) * 2);
-      ML.drawSprite('cs_shears', fx + 8, gy - 30 + snip, null, ctx);
+      // handles in his hands, blades on the hedge
+      ML.drawSprite('cs_shears', fx + 4, gy - 16 + snip, { flipX: true }, ctx);
       if (Math.random() < 0.25) {
         ML.engine.spawn({
           x: fx + 20 + ML.rand(-6, 6), y: gy - 26,
@@ -191,7 +192,7 @@ ML.cutscene = (function () {
       }
     },
     clipboard: function (ctx, fx, gy, t) {
-      ML.drawSprite('cs_clipboard', fx + 12, gy - 26, null, ctx);
+      ML.drawSprite('cs_clipboard', fx - 5, gy - 17, null, ctx);
       // a tape measure across the grass, which he keeps re-reading
       ML.engine.rect(fx - 40, gy - 2, 80, 1, P.CREAM, ctx);
       for (var i = -40; i <= 40; i += 8) {
@@ -199,20 +200,31 @@ ML.cutscene = (function () {
       }
     },
     flowerbed: function (ctx, fx, gy, t) {
-      ML.drawSprite('bush', fx + 16, gy - 16, null, ctx);
-      ML.drawSprite('bush', fx + 40, gy - 16, null, ctx);
-      // straight through the middle of it
-      ML.engine.rect(fx + 8, gy - 3, 56, 3, P.WOOD_DARK, ctx);
+      // a proper bed of flowers, upright either side of him and flat in between
+      ML.engine.rect(fx - 48, gy - 3, 112, 4, P.WOOD_DARK, ctx);
+      for (var i = 0; i < 16; i++) {
+        var x = fx - 45 + i * 7, col = (i % 3 === 0) ? P.AMBER : (i % 3 === 1 ? P.ACCENT : P.CREAM);
+        if (x > fx - 16 && x < fx + 30) {                       // where he has been
+          ML.engine.rect(x, gy - 2, 5, 1, P.GRASS_DARK, ctx);
+          ML.engine.rect(x + 5, gy - 3, 2, 2, col, ctx);
+          continue;
+        }
+        var h = 7 + (i * 5) % 4;
+        ML.engine.rect(x + 1, gy - 2 - h, 1, h, P.GRASS_DARK, ctx);
+        ML.engine.rect(x + 2, gy - 5, 2, 1, P.GRASS_DARK, ctx);
+        ML.engine.rect(x, gy - 4 - h, 3, 3, col, ctx);
+        ML.engine.rect(x + 1, gy - 3 - h, 1, 1, P.WOOD_DARK, ctx);
+      }
       if (Math.random() < 0.4) {
         ML.engine.spawn({
-          x: fx + ML.rand(14, 58), y: gy - ML.rand(6, 16),
+          x: fx + ML.rand(-14, 28), y: gy - ML.rand(4, 14),
           vx: ML.rand(-24, 24), vy: ML.rand(-34, -12),
           life: 0.7, color: Math.random() < 0.5 ? P.ACCENT : P.AMBER, size: 1, grav: 140
         });
       }
     },
     sax: function (ctx, fx, gy, t) {
-      ML.drawSprite('cs_sax', fx + 10, gy - 30, null, ctx);
+      ML.drawSprite('cs_sax', fx - 5, gy - 20, null, ctx);   // held across his front
       // a couple of notes drifting off, because he is not going to stop
       for (var i = 0; i < 3; i++) {
         var ph = t * 1.4 + i * 0.7;
@@ -262,13 +274,20 @@ ML.cutscene = (function () {
       var doing = DOING[o.id] || { pose: '_idle0', caption: '' };
 
       var prop = PROPS[doing.prop];
-      if (prop) prop(ctx, fx, gy, t);
-
       var pose = o.id + doing.pose;
       if (!ML.sprites.has(pose)) pose = o.id + '_idle0';
-      ML.drawSprite(pose, fx - 12, gy - 32, null, ctx);
 
+      // Double size, growing out from the spot he is standing on. This is his
+      // one close-up; at normal size he was a small figure in a lot of sky.
+      // Particles go inside the scale too, since the props spawn them.
+      ctx.save();
+      ctx.translate(-fx, -gy);
+      ctx.scale(2, 2);
+      if (prop && !doing.held) prop(ctx, fx, gy, t);
+      ML.drawSprite(pose, fx - 12, gy - 32, null, ctx);
+      if (prop && doing.held) prop(ctx, fx, gy, t);
       ML.engine.drawParticles(ctx);
+      ctx.restore();
 
       // his card
       ML.engine.rect(0, 124, W, 56, P.INK, ctx);

@@ -157,7 +157,29 @@ ML.events.grilling = (function () {
         }
       }
     }
-    ML.sprites.outline(g);
+    /*
+       The outline is ink until the patty is as dark as the grill underneath it,
+       and ash grey after that. A cinder on a near-black pit was invisible, and
+       "it has gone" is the one thing you must never have to squint at.
+    */
+    if (stage < 6) {
+      ML.sprites.outline(g);
+      return ML.sprites.strings(g);
+    }
+    // outline() leaves ink-coloured shapes alone, and by now the rim IS ink, so
+    // the edge is found from the shape itself
+    var edge = stage >= 8 ? '3' : '2';
+    var body = g.map(function (r) { return r.slice(); });
+    var on = function (yy, xx) { return !!body[yy] && body[yy][xx] !== undefined && body[yy][xx] !== ' '; };
+    for (var oy = 0; oy < H; oy++) {
+      for (var ox = 0; ox < W; ox++) {
+        if (on(oy, ox)) {
+          if (stage >= 8 && (ox * 7 + oy * 5) % 17 === 0) g[oy][ox] = '2';        // ash
+        } else if (on(oy - 1, ox) || on(oy + 1, ox) || on(oy, ox - 1) || on(oy, ox + 1)) {
+          g[oy][ox] = edge;
+        }
+      }
+    }
     return ML.sprites.strings(g);
   }
 

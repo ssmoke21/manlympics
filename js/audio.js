@@ -19,6 +19,7 @@ ML.sfx = (function () {
 
   var actx = null, master = null, noiseBuf = null;
   var muted = false;
+  var wanted = {};           // loops that should be running, muted or not
   var loops = {};
 
   function ensure() {
@@ -243,7 +244,10 @@ ML.sfx = (function () {
       try { s(opts); } catch (e) { /* never let a sound break the game */ }
     },
 
+    // A loop is remembered as WANTED even while muted, so unmuting can bring
+    // it back. Only stopping it on purpose forgets it.
     startLoop: function (name) {
+      wanted[name] = true;
       if (!ensure() || muted) return;
       if (loops[name]) return;
       var mk = LOOPS[name];
@@ -252,12 +256,14 @@ ML.sfx = (function () {
     },
 
     stopLoop: function (name) {
+      delete wanted[name];
       if (!loops[name]) return;
       try { loops[name].stop(); } catch (e) {}
       delete loops[name];
     },
 
     stopAllLoops: function () {
+      wanted = {};
       for (var k in loops) if (loops.hasOwnProperty(k)) this.stopLoop(k);
     },
 
@@ -266,7 +272,9 @@ ML.sfx = (function () {
     toggleMute: function () {
       muted = !muted;
       if (master) master.gain.value = muted ? 0 : MASTER_VOLUME;
-      if (muted) this.stopAllLoops();
+      var keep = wanted, k;
+      if (muted) { this.stopAllLoops(); wanted = keep; }
+      else for (k in keep) if (keep.hasOwnProperty(k)) this.startLoop(k);
       return muted;
     },
 

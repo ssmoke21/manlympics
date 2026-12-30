@@ -122,10 +122,30 @@ ML.sprites = (function () {
     var headTop = 4 + bob;
     var hx = 7, hw = 10, hh = 9;
 
+    var tw = 10 + build * 2;
+    var tx = 12 - Math.floor(tw / 2);
+    var torsoTop = headTop + hh + 2;
+    var shoulderY = torsoTop + 1;
+    var lx = tx - 3, rx2 = tx + tw;
+
+    // Raised arms are drawn BEFORE the head, with the elbows out, so they pass
+    // behind it. Drawn afterwards they went straight across his face.
+    if (pose.arms === 'up') {
+      var elL = Math.max(1, lx - 2), elR = Math.min(20, rx2 + 2);
+      limb(g, lx + 1, shoulderY, elL, headTop + 2, 3, skin);
+      limb(g, elL, headTop + 2, 6, headTop - 3, 3, skin);
+      limb(g, rx2 - 1, shoulderY, elR, headTop + 2, 3, skin);
+      limb(g, elR, headTop + 2, 15, headTop - 3, 3, skin);
+      // skin on skin has no edge, so give the head one or it swells into a blob
+      rect(g, hx - 1, headTop + 1, hw + 2, hh, '0');
+    }
+
     // --- head
     rect(g, hx, headTop, hw, hh, skin);
-    px(g, hx - 1, headTop + 4, skin);            // ears
-    px(g, hx + hw, headTop + 4, skin);
+    if (pose.arms !== 'up') {
+      px(g, hx - 1, headTop + 4, skin);          // ears
+      px(g, hx + hw, headTop + 4, skin);
+    }
 
     if (hat !== 'bald') {
       rect(g, hx, headTop, hw, 2, hair);
@@ -169,17 +189,12 @@ ML.sprites = (function () {
     }
 
     // --- torso
-    var tw = 10 + build * 2;
-    var tx = 12 - Math.floor(tw / 2);
-    var torsoTop = headTop + hh + 2;
     rect(g, 10, headTop + hh, 4, 2, skin);                 // neck
     rect(g, tx, torsoTop, tw, 8, shirt);
     rect(g, tx, torsoTop + 3, tw, 2, shirtAlt);            // chest stripe
     if (build >= 1) rect(g, tx - 1, torsoTop + 4, tw + 2, 4, shirt); // gut
 
     // --- arms
-    var shoulderY = torsoTop + 1;
-    var lx = tx - 3, rx2 = tx + tw;
     var arms = pose.arms || 'down';
     if (arms === 'down') {
       limb(g, lx, shoulderY, lx - 1, shoulderY + 7, 3, skin);
@@ -187,8 +202,6 @@ ML.sprites = (function () {
       rect(g, lx - 1, shoulderY, 4, 3, shirt);
       rect(g, rx2, shoulderY, 4, 3, shirt);
     } else if (arms === 'up') {
-      limb(g, lx + 1, shoulderY, 8, headTop - 5, 3, skin);
-      limb(g, rx2 - 1, shoulderY, 13, headTop - 5, 3, skin);
       rect(g, lx, shoulderY, 4, 3, shirt);
       rect(g, rx2 - 1, shoulderY, 4, 3, shirt);
     } else if (arms === 'v') {

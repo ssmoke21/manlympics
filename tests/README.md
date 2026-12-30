@@ -1,17 +1,22 @@
-# Test harnesses
+# Tests
 
-Each of these drives the REAL scene in Node with rendering and audio stubbed
-out, and the bot reads the game state ONLY from what the scene draws - the
-sprites it asks for, the rectangles it fills, the text it lays down. Nothing
-reads hidden state, because a player cannot.
+Both of these run the real game code in Node with the drawing and audio
+hardware faked. No install needed.
+
+```bash
+node tests/regress.js .
+```
 
 ```bash
 node tests/tour.js .
 ```
 
-`tourbot.js` is the driver; `tour.js` is the suite. The eight per-event
-harnesses live alongside them.
+- `regress.js` has one check for each bug that has actually been found in play,
+  run against the real event scenes.
+- `tour.js` plays whole tournaments: the cutscene, the scoring, the standings,
+  the podium, records and two player mode. `tourbot.js` is its driver. It swaps
+  the eight events for stand-ins with scripted scores.
 
-These used to live in a scratch directory outside the repository, which is
-exactly as durable as it sounds - a temp clean wiped all nine of them. They
-belong in here.
+**Not covered:** how each event plays and scores. Every event used to have its
+own bot that measured that, but those lived outside the repository and were
+lost. They need rebuilding here before any event's difficulty is retuned.

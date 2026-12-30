@@ -146,7 +146,7 @@ ML.events.groceries = (function () {
       'EVERY BAG PAST SIX IS A BAG PAST SENSE.'
     ],
     controls: [
-      'LEFT / RIGHT PICK THE LOAD, THEN KEEP HIM UPRIGHT.',
+      'LEFT / RIGHT PICK THE LOAD, THEN BALANCE.',
       'SPACE LOADS UP, AND OPENS THE SCREEN DOOR.'
     ]
   };

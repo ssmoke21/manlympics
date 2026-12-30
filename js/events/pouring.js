@@ -145,10 +145,13 @@ ML.events.pouring = (function () {
 
     // ---- layout
     GLASS_X: 160, GLASS_Y: 140,     // where the base of the glass sits
-    CHUG_RISE: 26,                  // how far it comes up to his mouth
     TAP_X: 160, TAP_Y: 48,
     COUNTER_Y: 140,
-    PLAYER_X: 58, PLAYER_Y: 108,
+    // He stands BEHIND the bar at double size, so the glass is something he can
+    // hold and get to his mouth. The counter hides him from the waist down.
+    MAN_X: 62, MAN_Y: 92,
+    MOUTH_X: 88, MOUTH_Y: 115,
+    DRINK_FULL: 35, DRINK_EMPTY: 60,  // how far he tips it, full and drained
     GAUGE: { x: 94, y: 16, w: 132, h: 9 },
     POP_TIME: 0.9
   };
@@ -223,6 +226,12 @@ ML.events.pouring = (function () {
       ML.sprites.add('bp_glass' + i, pose.rows);
       POSES.push(pose);
     }
+    // no arms on the sprite: they are drawn separately, because they have to
+    // reach wherever the glass happens to be
+    var look = { skin: 'e', hair: '9', shirt: '4', shirtAlt: 'd', pants: '6',
+      shoe: '1', hat: 'cap', hatColor: 'd', build: 0, mustache: true, brow: true };
+    ML.sprites.add('bp_man0', ML.sprites.figure(look, { arms: 'none', bob: 0 }));
+    ML.sprites.add('bp_man1', ML.sprites.figure(look, { arms: 'none', bob: 1 }));
     ML.sprites.add('bp_tap', makeTap());
     ML.sprites.add('bp_counter', makeCounter(320, 40));
     spritesReady = true;
@@ -453,7 +462,7 @@ ML.events.pouring = (function () {
         ML.sfx.play('crowd_groan');
         pop(key === s.lastKey ? 'SAME KEY!' : 'TOO FAST!', P.ORANGE,
             CONFIG.GLASS_X, CONFIG.GLASS_Y - 56);
-        ML.engine.burst(CONFIG.GLASS_X, CONFIG.GLASS_Y - 40, 8, {
+        ML.engine.burst(CONFIG.MOUTH_X + 4, CONFIG.MOUTH_Y + 2, 8, {
           colors: [P.AMBER, P.CREAM], speedMin: 20, speedMax: 60,
           life: 0.6, grav: 220, spread: 1.6, dir: Math.PI / 2, size: 1
         });
@@ -504,12 +513,69 @@ ML.events.pouring = (function () {
       };
     }
 
-    function glassScreenY() {
-      if (s.phase === 'raise') {
-        return CONFIG.GLASS_Y - CONFIG.CHUG_RISE * ML.clamp(s.phaseT / CONFIG.RAISE_TIME, 0, 1);
+    /*
+       Where the BASE of the glass is and how far it leans. Positive angles tip
+       the rim to the right, under the tap; negative ones tip it left, into his
+       face. The lift is just a slide from one to the other.
+    */
+    function atMouth(deg) {
+      var a = deg * Math.PI / 180, c = Math.cos(a), sn = Math.sin(a);
+      return {
+        x: CONFIG.MOUTH_X + GLASS_HALF_TOP * c + GLASS_H * sn,
+        y: CONFIG.MOUTH_Y - GLASS_HALF_TOP * sn + GLASS_H * c,
+        a: -deg
+      };
+    }
+    function glassPlace() {
+      if (s.phase === 'chug') {
+        return atMouth(ML.lerp(CONFIG.DRINK_EMPTY, CONFIG.DRINK_FULL, ML.clamp(s.liquid / 0.9, 0, 1)));
       }
-      if (s.phase === 'chug' || s.phase === 'tally') return CONFIG.GLASS_Y - CONFIG.CHUG_RISE;
-      return CONFIG.GLASS_Y;
+      if (s.phase === 'tally' || s.phase === 'result') {
+        return { x: CONFIG.GLASS_X - 12, y: CONFIG.GLASS_Y, a: 0 };      // put back down
+      }
+      // Tilting swings the rim sideways, so slide the glass to keep the rim
+      // under the tap - which is what a person actually does.
+      var under = {
+        x: CONFIG.GLASS_X - Math.round(GLASS_H * Math.sin(s.angle * Math.PI / 180)),
+        y: CONFIG.GLASS_Y, a: s.angle
+      };
+      if (s.phase !== 'raise') return under;
+      var k = ML.clamp(s.phaseT / CONFIG.RAISE_TIME, 0, 1);
+      k = k * k * (3 - 2 * k);
+      var up = atMouth(CONFIG.DRINK_FULL);
+      return { x: ML.lerp(under.x, up.x, k), y: ML.lerp(under.y, up.y, k), a: ML.lerp(under.a, up.a, k) };
+    }
+
+    function drawGlass(ctx, at) {
+      var gp = poseFor(Math.abs(at.a));
+      var bx = Math.round(at.x), by = Math.round(at.y);
+      ctx.save();
+      if (at.a < 0) { ctx.translate(bx * 2, 0); ctx.scale(-1, 1); }      // mirror about the base
+      drawContents(ctx, gp, bx - BX, by - BY);
+      ML.drawSprite('bp_glass' + gp.idx, bx - BX, by - BY, null, ctx);
+      ctx.restore();
+    }
+
+    // One arm, as a run of chunky blocks: ink first, then skin on top of it.
+    function drawArm(ctx, x0, y0, x1, y1) {
+      var n = Math.max(1, Math.ceil(Math.max(Math.abs(x1 - x0), Math.abs(y1 - y0)) / 2));
+      for (var pass = 0; pass < 2; pass++) {
+        for (var i = 0; i <= n; i++) {
+          var x = Math.round(ML.lerp(x0, x1, i / n) / 2) * 2;
+          var y = Math.round(ML.lerp(y0, y1, i / n) / 2) * 2;
+          if (pass === 0) ML.engine.rect(x - 5, y - 5, 10, 10, P.INK, ctx);
+          else ML.engine.rect(x - 3, y - 3, 6, 6, i < n * 0.3 ? P.CREAM : P.FLESH, ctx);
+        }
+      }
+    }
+
+    // Where his right hand goes: on the near side of the glass, half way up.
+    function gripOf(at) {
+      var a = at.a * Math.PI / 180;
+      return {
+        x: at.x + Math.sin(a) * 14 - Math.cos(a) * 7,
+        y: at.y - Math.cos(a) * 14 - Math.sin(a) * 7
+      };
     }
 
     // Fill the glass by whole rows from the bottom up, so the surface of the
@@ -596,12 +662,17 @@ ML.events.pouring = (function () {
         ML.engine.rect(b + 1, 40, 3, 5, P.WOOD_DARK, ctx);
       }
       ML.engine.rect(0, 62, 320, 2, P.WOOD_DARK, ctx);
-      ML.drawSprite('bp_counter', 0, CONFIG.COUNTER_Y, null, ctx);
 
-      // --- him
-      var pose = (s.phase === 'chug') ? 'player_strain'
-        : (s.phase === 'tally' ? 'player_win' : 'player_idle' + (Math.floor(s.t * 3) % 2));
-      ML.drawSprite(pose, CONFIG.PLAYER_X, CONFIG.PLAYER_Y, null, ctx);
+      // --- him, at double size, with the counter in front of him
+      var still = (s.phase === 'chug' || s.phase === 'raise');
+      var bob = still ? 0 : Math.floor(s.t * 3) % 2;
+      var cheer = (s.phase === 'tally' || s.phase === 'result');
+      ctx.save();
+      ctx.translate(CONFIG.MAN_X, CONFIG.MAN_Y);
+      ctx.scale(2, 2);
+      ML.drawSprite(cheer ? 'player_win' : 'bp_man' + bob, 0, 0, null, ctx);
+      ctx.restore();
+      ML.drawSprite('bp_counter', 0, CONFIG.COUNTER_Y, null, ctx);
 
       // --- tap
       ML.drawSprite('bp_tap', CONFIG.TAP_X - 11, CONFIG.TAP_Y, null, ctx);
@@ -609,23 +680,23 @@ ML.events.pouring = (function () {
       // --- the stream
       if (s.pouring && s.phase === 'pour') {
         var top = CONFIG.TAP_Y + 42;
-        var rimY = glassScreenY() - Math.round(GLASS_H * Math.cos(s.angle * Math.PI / 180));
+        var rimY = CONFIG.GLASS_Y - Math.round(GLASS_H * Math.cos(s.angle * Math.PI / 180));
         ML.engine.rect(CONFIG.TAP_X - 1, top, 2, Math.max(0, rimY - top), P.AMBER, ctx);
       }
 
-      // --- glass and contents
-      // Tilting swings the rim sideways, so slide the glass to keep the rim
-      // under the tap - which is what a person actually does.
-      var gp = poseFor(s.angle);
-      var rimShift = Math.round(GLASS_H * Math.sin(s.angle * Math.PI / 180));
-      var gx = CONFIG.GLASS_X - BX - rimShift, gy = glassScreenY() - BY;
-      drawContents(ctx, gp, gx, gy);
-      ML.drawSprite('bp_glass' + gp.idx, gx, gy, null, ctx);
+      // --- glass and contents, then the arms, so his hand is round the glass
+      var at = glassPlace();
+      drawGlass(ctx, at);
+      if (!cheer) {
+        var grip = gripOf(at), sy = CONFIG.MAN_Y + 34;
+        drawArm(ctx, CONFIG.MAN_X + 12, sy, CONFIG.MAN_X + 6, CONFIG.COUNTER_Y);
+        drawArm(ctx, CONFIG.MAN_X + 36, sy, grip.x, grip.y);
+      }
 
       // --- beer down the chin
       if (s.chinT > 0) {
-        ML.engine.rect(CONFIG.GLASS_X - 3, glassScreenY() - 18, 2, 14, P.AMBER, ctx);
-        ML.engine.rect(CONFIG.GLASS_X + 3, glassScreenY() - 14, 2, 10, P.AMBER, ctx);
+        ML.engine.rect(CONFIG.MOUTH_X - 6, CONFIG.MOUTH_Y + 2, 2, 16, P.AMBER, ctx);
+        ML.engine.rect(CONFIG.MOUTH_X, CONFIG.MOUTH_Y + 4, 2, 12, P.AMBER, ctx);
       }
 
       ML.engine.drawParticles(ctx);

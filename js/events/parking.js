@@ -101,7 +101,7 @@ ML.events.parking = (function () {
     number: 6,
     name: 'BACK IT IN',
     joke: [
-      'RULE 22: ONE SHOT. EVERYONE IS WATCHING.',
+      'RULE 22: TWO GOES. EVERYONE IS WATCHING.',
       'THE SPACE IS BIG ENOUGH. THAT IS THE PROBLEM.'
     ],
     controls: [

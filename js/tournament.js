@@ -547,6 +547,7 @@ ML.tournament = (function () {
           // point: the mechanic stays unexplained, but it stops being a
           // thing you can only catch by already knowing about it.
           ML.sfx.play('tick');
+          revision.was = state.raw.stalin[revision.round];
           state.raw.stalin[revision.round] = Math.round(ML.clamp(
             state.raw.stalin[revision.round] + revision.amount, 0, 1000));
           state.revisedRounds[revision.round] = true;
@@ -556,7 +557,9 @@ ML.tournament = (function () {
         if (windowFrames > 0) {
           windowFrames--;
           if (ML.input.anyPressed()) {
-            state.raw.stalin[revision.round] -= revision.amount;
+            // put back what was there, not "minus the amount": a bump that hit
+            // the 1000 ceiling added less than it says it did
+            state.raw.stalin[revision.round] = revision.was;
             state.revisedRounds[revision.round] = false;
             state.revisions--;          // caught does not spend the allowance
             verdict = 'caught';

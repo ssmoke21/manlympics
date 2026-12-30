@@ -123,7 +123,7 @@ ML.events.mowing = (function () {
 
   // ================================================================= sprites
   var HEADINGS = 16;
-  var MW = 21, MC = 10;      // mower sprite size and centre
+  var MW = 33, MC = 16;      // sprite size and centre - room for him behind it
   var spritesReady = false;
 
   /*
@@ -149,20 +149,33 @@ ML.events.mowing = (function () {
         if (lx >= -2 && lx <= 2 && ly >= -2 && ly <= 1) c = 'c';        // hot bit on top
         if ((lx >= -7 && lx <= -5 || lx >= 5 && lx <= 7) && ly >= 1 && ly <= 4) c = '0'; // wheels
         if (lx >= -5 && lx <= 5 && ly >= 4 && ly <= 5) c = '3';         // handle bar
+        // and him, seen from above, pushing it: arms, shoulders, cap
+        if ((lx >= -6 && lx <= -4 || lx >= 4 && lx <= 6) && ly > 5 && ly <= 9) c = 'e';
+        if (lx * lx / 42 + (ly - 11) * (ly - 11) / 10 <= 1) c = '4';
+        if (lx * lx + (ly - 10) * (ly - 10) <= 11) c = 'd';
+        if (lx >= -3 && lx <= 3 && ly > 5.5 && ly <= 7) c = 'c';        // the peak
         if (c !== ' ') g[y][x] = c;
       }
     }
+    ML.sprites.outline(g);
     return ML.sprites.strings(g);
   }
 
+  // Tall blue hat, big white beard, standing on a stone. He used to have an
+  // orange cap and blue trousers, which is exactly what the player wears.
   function makeGnome() {
-    var g = ML.sprites.grid(11, 15);
-    ML.sprites.rect(g, 3, 0, 5, 2, 'd');            // hat
-    ML.sprites.rect(g, 2, 2, 7, 2, 'd');
-    ML.sprites.rect(g, 3, 4, 5, 3, 'e');            // face
-    ML.sprites.rect(g, 3, 6, 5, 3, '4');            // beard
-    ML.sprites.rect(g, 2, 9, 7, 4, '6');            // coat
-    ML.sprites.rect(g, 3, 13, 5, 2, '9');
+    var g = ML.sprites.grid(11, 18);
+    ML.sprites.rect(g, 5, 1, 1, 2, '6');            // the point of the hat
+    ML.sprites.rect(g, 4, 3, 3, 2, '6');
+    ML.sprites.rect(g, 3, 5, 5, 2, '6');
+    ML.sprites.rect(g, 4, 3, 1, 4, '5');
+    ML.sprites.rect(g, 3, 7, 5, 2, 'e');            // face
+    ML.sprites.rect(g, 2, 9, 7, 3, '4');            // beard
+    ML.sprites.rect(g, 3, 12, 5, 2, '4');
+    ML.sprites.rect(g, 2, 12, 1, 3, 'c');           // coat either side of it
+    ML.sprites.rect(g, 8, 12, 1, 3, 'c');
+    ML.sprites.rect(g, 3, 14, 5, 1, 'c');
+    ML.sprites.rect(g, 1, 15, 9, 2, '3');           // the stone he stands on
     ML.sprites.outline(g);
     return ML.sprites.strings(g);
   }
@@ -562,6 +575,8 @@ ML.events.mowing = (function () {
 
       enter: function () { ML.engine.clearParticles(); },
       exit: function () { ML.sfx.stopAllLoops(); },
+      // pausing kills every loop, so coming back has to restart the engine
+      resume: function () { if (s.phase === 'mow') ML.sfx.startLoop('mow'); },
 
       update: function (dt) {
         s.t += dt;
@@ -615,7 +630,7 @@ ML.events.mowing = (function () {
         for (var gi = 0; gi < s.gnomes.length; gi++) {
           var g = s.gnomes[gi];
           ML.drawSprite('mw_gnome',
-            CONFIG.YARD_X + g.cx * T - 2, CONFIG.YARD_Y + g.cy * T - 7, null, ctx);
+            CONFIG.YARD_X + g.cx * T - 2, CONFIG.YARD_Y + g.cy * T - 9, null, ctx);
         }
 
         if (s.phase === 'mow' || s.phase === 'shame') {

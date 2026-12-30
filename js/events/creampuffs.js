@@ -20,6 +20,10 @@
     The puffs you have already piped stay on the tray, so you can eye the next
     one against its neighbours. That is the intended way to play it.
 
+    A blob smaller than MIN_PUFF is a DUD. It is left out of the matching, it
+    cannot be filled, and it costs a twelfth of the round. Without that, twelve
+    quick taps matched each other perfectly and scored 692 in sixteen seconds.
+
   ROUND TWO - FILLING
     HOLD SPACE to pump cream into each puff and let go when it is full. There
     is nothing to aim at - it is purely a question of when you stop.
@@ -46,6 +50,7 @@
                          Bigger = more forgiving.
     ACC_ZERO ........... how far the average can be off target before accuracy
                          scores zero.
+    MIN_PUFF ........... anything smaller is a dud. Lower = more forgiving.
     GHOST_TIME ......... how long you get to look at the target.
     FILL_RATE .......... how fast cream goes in. Slower = easier to stop well.
     FILL_TOLERANCE ..... half the width of the green band. Bigger = easier.
@@ -78,6 +83,7 @@ ML.events.creampuffs = (function () {
     // ---- piping
     PIPE_RATE: 0.55,         // size units per second while held
     TARGET_SIZE: 0.62,       // where the ghost outline sits
+    MIN_PUFF: 0.22,          // smaller than this and it is a dud, not a puff
     MAX_SIZE: 1.0,           // past this it has spread everywhere
     SD_ZERO: 0.22,           // spread of sizes at which consistency scores zero
     ACC_ZERO: 0.34,          // how far off target before accuracy scores zero
@@ -108,11 +114,12 @@ ML.events.creampuffs = (function () {
     name: 'CHOUX BUSINESS',
     joke: [
       'JUDGED ON MATCHING, NOT ON SIZE.',
-      'TWELVE IDENTICAL WRONG ONES BEAT TWELVE MESSY RIGHT ONES.'
+      'TWELVE ALIKE BEAT TWELVE NEARLY RIGHT.'
     ],
     controls: [
       'HOLD SPACE TO PIPE.  LET GO TO STOP.',
-      'THE TARGET SHOWS FOR TWO SECONDS ONLY.'
+      'THE TARGET SHOWS FOR TWO SECONDS ONLY.',
+      'A TINY BLOB IS A DUD AND SCORES NOTHING.'
     ]
   };
 
@@ -233,6 +240,13 @@ ML.events.creampuffs = (function () {
       finalScore: 0
     };
 
+    function isDud(size) { return size < CONFIG.MIN_PUFF; }
+    function countDuds() {
+      var n = 0;
+      for (var i = 0; i < s.sizes.length; i++) if (isDud(s.sizes[i])) n++;
+      return n;
+    }
+
     function px(i) { return CONFIG.COL_X[i % CONFIG.COLS]; }
     function py(i) { return CONFIG.ROW_Y[(i / CONFIG.COLS) | 0]; }
     function stepOf(size) {
@@ -242,7 +256,7 @@ ML.events.creampuffs = (function () {
     // ------------------------------------------------------------ piping
     function finishPuff() {
       s.sizes.push(s.size);
-      ML.sfx.play('blip');
+      ML.sfx.play(isDud(s.size) ? 'back' : 'blip');
       ML.engine.burst(px(s.idx), py(s.idx) + 4, 5, {
         colors: [P.WOOD_LIGHT, P.CREAM], speedMin: 10, speedMax: 34,
         life: 0.3, grav: 90, spread: Math.PI, dir: -Math.PI / 2, size: 1
@@ -256,17 +270,19 @@ ML.events.creampuffs = (function () {
     }
 
     function scorePiping() {
-      var n = s.sizes.length, i;
+      // Duds are judged by being missing, not by dragging the average about.
+      var real = s.sizes.filter(function (z) { return !isDud(z); });
+      var n = real.length, i;
       var mean = 0;
-      for (i = 0; i < n; i++) mean += s.sizes[i];
+      for (i = 0; i < n; i++) mean += real[i];
       mean /= Math.max(1, n);
       var v = 0;
-      for (i = 0; i < n; i++) v += (s.sizes[i] - mean) * (s.sizes[i] - mean);
+      for (i = 0; i < n; i++) v += (real[i] - mean) * (real[i] - mean);
       var sd = Math.sqrt(v / Math.max(1, n));
 
-      s.consistency = ML.clamp(1 - sd / CONFIG.SD_ZERO, 0, 1);
-      s.accuracy = ML.clamp(1 - Math.abs(mean - CONFIG.TARGET_SIZE) / CONFIG.ACC_ZERO, 0, 1);
-      s.pipeScore = CONFIG.PIPE_POINTS
+      s.consistency = n ? ML.clamp(1 - sd / CONFIG.SD_ZERO, 0, 1) : 0;
+      s.accuracy = n ? ML.clamp(1 - Math.abs(mean - CONFIG.TARGET_SIZE) / CONFIG.ACC_ZERO, 0, 1) : 0;
+      s.pipeScore = CONFIG.PIPE_POINTS * (n / CONFIG.PUFFS)
         * (s.consistency * CONFIG.CONSISTENCY_WEIGHT + s.accuracy * CONFIG.ACCURACY_WEIGHT);
 
       s.idx = 0;
@@ -349,6 +365,13 @@ ML.events.creampuffs = (function () {
     }
 
     function updateFill(dt) {
+      // nothing to put cream in, so move straight past it
+      if (isDud(s.sizes[s.idx])) {
+        s.fills.push({ amount: 0, burst: false, dud: true, cap: 0, fill: 0 });
+        s.idx++;
+        if (s.idx >= CONFIG.PUFFS) scoreFilling();
+        return;
+      }
       if (s.settle > 0) { s.settle -= dt; return; }
 
       var held = ML.input.isDown('space');
@@ -395,7 +418,7 @@ ML.events.creampuffs = (function () {
         if (f && f.burst) {
           ML.drawSprite('cp_burst', px(i) - PC, py(i) - PC, null, ctx);
         } else {
-          var name = (f ? 'cp_full' : 'cp_puff') + st;
+          var name = (f && !f.dud ? 'cp_full' : 'cp_puff') + st;
           ML.drawSprite(name, px(i) - PC, py(i) - PC, null, ctx);
         }
       }
@@ -576,7 +599,9 @@ ML.events.creampuffs = (function () {
           ML.engine.frameRect(52, 62, 216, 56, P.CREAM, ctx);
           ML.font.drawTextCentered('MATCHING ' + Math.round(s.consistency * 100) + '%'
             + '    ON TARGET ' + Math.round(s.accuracy * 100) + '%', 160, 72, P.CREAM, ctx);
-          ML.font.drawTextCentered('NOW FILL THEM', 160, 88, P.AMBER, ctx);
+          var duds = countDuds();
+          ML.font.drawTextCentered('NOW FILL THEM' + (duds ? '    DUDS ' + duds : ''),
+            160, 88, P.AMBER, ctx);
           ML.font.drawTextCentered('HOLD SPACE. EACH PUFF HOLDS WHAT ITS', 160, 100, P.STEEL, ctx);
           ML.font.drawTextCentered('SIZE ALLOWS. STOP IN THE GREEN.', 160, 109, P.STEEL, ctx);
         }

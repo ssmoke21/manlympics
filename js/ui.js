@@ -54,6 +54,22 @@ ML.ui = (function () {
     ctx.restore();
   }
 
+  // The same, with an ink edge all the way round, for lettering that has to
+  // stay readable with clouds drifting behind it.
+  function bigTextOutlined(str, cx, y, color, s, time, amp, ctx) {
+    ctx = ctx || ML.engine.ctx;
+    for (var ox = -2; ox <= 2; ox += 2) {
+      for (var oy = -2; oy <= 2; oy += 2) {
+        if (!ox && !oy) continue;
+        ctx.save();
+        ctx.translate(ox, oy);
+        bigTextWavy(str, cx, y, P.INK, s, time, amp, ctx);
+        ctx.restore();
+      }
+    }
+    bigTextWavy(str, cx, y, color, s, time, amp, ctx);
+  }
+
   // ------------------------------------------------------- backyard backdrop
 
   var clouds = [
@@ -117,6 +133,12 @@ ML.ui = (function () {
      not long enough to read a joke and two lines of controls.
   */
   function titleDone(phaseT) {
+    // The card waits for ever, so it has to have a way out. Every event asks
+    // this function first, which makes it the one place Escape needs handling.
+    if (ML.input.justPressed('escape')) {
+      ML.engine.push(pauseScene());
+      return false;
+    }
     if (phaseT < TITLE_MIN) return false;
     return ML.input.justPressed('space') || ML.input.justPressed('enter');
   }
@@ -266,7 +288,7 @@ ML.ui = (function () {
         backdrop(ctx, t, 124);
 
         // logo
-        bigTextWavy('MAN-LYMPICS', W / 2, 30, P.ACCENT, 3, t, 1.6, ctx);
+        bigTextOutlined('MAN-LYMPICS', W / 2, 30, P.ACCENT, 3, t, 1.6, ctx);
         ML.font.drawTextShadowCentered('THE GAMES OF THE SUBURBAN DAD', W / 2, 58, P.CREAM, ctx);
 
         // a log with an axe left in it, and a dad idling beside it
