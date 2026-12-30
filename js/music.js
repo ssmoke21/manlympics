@@ -1,7 +1,8 @@
 /*
   MUSIC - the tunes, written out as notes and played by the same synthesizer
-  that makes the sound effects. The exception is Choux Business, which has a
-  real recording: see FILES. It is the only audio file in the game.
+  that makes the sound effects. The exceptions are Cut Above and Choux Business,
+  which have real recordings: see FILES. A full choir turning up unannounced for
+  the lawn is the joke, so do not give every event one.
 
   HOW A TUNE IS WRITTEN
     Every part is a string with one entry per step, bars separated by |
@@ -81,7 +82,7 @@ ML.music = (function () {
             'G2 - . . . . | D3 - . . . . | G2 - . . . . | C3 - . . . .'
     },
 
-    // chopping, mowing, jars: something with its sleeves rolled up
+    // chopping, jars: something with its sleeves rolled up
     reel: {
       bpm: 144, per: 2,
       lead: 'G4 B4 D5 B4 G4 B4 D5 E5 | C5 E4 G4 C5 E5 C5 G4 E4 | D5 B4 G4 B4 D5 G5 D5 B4 | A4 D4 F#4 A4 D5 C5 B4 A4 |' +
@@ -92,7 +93,7 @@ ML.music = (function () {
             'k h s h k h s h | k h s h k h s h | k h s h k h s h | k h s h k . s .'
     },
 
-    // grill, parking, choux: patience
+    // grill, parking: patience
     lounge: {
       bpm: 96, per: 2, soft: true,
       lead: 'A4 - . C5 - . E5 - | D5 - C5 - A4 - . . | G4 - . Bb4 - . D5 - | C5 - Bb4 - G4 - . . |' +
@@ -121,7 +122,9 @@ ML.music = (function () {
      missing or will not play, the tune named in `instead` is used.
   */
   var FILES = {
-    emperor: { src: 'audio/the-emperors-final-stand.mp3', volume: 0.28, instead: 'lounge' }
+    emperor: { src: 'audio/the-emperors-final-stand.mp3', volume: 0.28, instead: 'lounge' },
+    // loud enough to rise over the mower, which never stops
+    choir: { src: 'audio/the-emperors-choir.mp3', volume: 0.35, instead: 'reel' }
   };
 
   // scene key -> tune. Anything not listed is a menu.
@@ -130,7 +133,7 @@ ML.music = (function () {
     tournament_announcer: 'strut', tournament_handover: 'strut', tournament_result: 'strut',
     tournament_standings: 'board', tournament_podium: 'podium', tournament_final: 'podium',
     pouring: 'waltz', groceries: 'tiptoe',
-    chopping: 'reel', mowing: 'reel', jaropening: 'reel',
+    chopping: 'reel', mowing: 'choir', jaropening: 'reel',
     grilling: 'lounge', parking: 'lounge', creampuffs: 'emperor'
   };
   // Events sit under their own sound effects. 1 is as loud as the menus.

@@ -200,7 +200,7 @@ console.log('\n--- the tunes ---');
   ok(M.isOn() !== was, 'the music can be switched off on its own'); M.toggle();
 }
 
-console.log('\n--- the recording in Choux Business ---');
+console.log('\n--- the recordings in Cut Above and Choux Business ---');
 {
   const M = ML.music, made = [];
   global.Audio = class {
@@ -214,7 +214,8 @@ console.log('\n--- the recording in Choux Business ---');
   for (const f of Object.values(M.FILES)) ok(fs.existsSync(path.join(ROOT, f.src)), 'is in the project', f.src);
   run('menu', 40);
   const a = made[0];
-  ok(made.length === 1 && a.paused, 'loads early but stays quiet on the menus');
+  const choir = made[1];
+  ok(made.length === 2 && a.paused && choir.paused, 'load early but stay quiet on the menus');
   a.currentTime = 20;
   run('creampuffs', 60);
   ok(!a.paused && a.volume > 0.1 && a.volume < 0.4 && a.currentTime === 0 && a.loop, 'plays from the top, on a loop, turned down', '(' + a.volume.toFixed(2) + ')');
@@ -228,6 +229,12 @@ console.log('\n--- the recording in Choux Business ---');
   ok(a.paused && M.current() === 'tiptoe', 'and it does not follow you into the next event');
   run('creampuffs', 60); audioClock.currentTime += 1; run('groceries', 2);
   ok(a.paused, 'even on a computer managing one frame a second');
+  run('mowing', 60);
+  ok(!choir.paused && choir.volume > 0.1 && a.paused, 'the choir sings for the lawn, and only the choir', '(' + choir.volume.toFixed(2) + ')');
+  run('jaropening', 60);
+  ok(choir.paused, 'and leaves when the mowing is done');
+  choir.on.error(); run('mowing', 5);
+  ok(M.current() === 'reel', 'or sends a tune if it cannot come');
   a.on.error(); run('creampuffs', 5);
   ok(M.current() === 'lounge', 'if the file will not play there is a tune instead');
 }

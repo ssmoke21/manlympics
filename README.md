@@ -83,9 +83,10 @@ No event needs anything beyond the direction keys plus one action button.
   colours: the sunset is dithered. Menus and Free Play are always midday.
 - **Music.** Eight tunes, written out as notes in `js/music.js` and played by
   the same synthesizer as the effects. Grill Sergeant and the standings are kept
-  very quiet on purpose, because in both of those the sounds matter. Choux
-  Business has a real recording instead, *The Emperor's Final Stand*, made with
-  Suno. If it will not load, a tune plays in its place.
+  very quiet on purpose, because in both of those the sounds matter. Two events
+  have a real recording instead, both called *The Emperor's Final Stand* and
+  both made with Suno: a choir for Cut Above, and an instrumental for Choux
+  Business. If one will not load, a tune plays in its place.
 - **Scene transitions.** Every screen change retracts a set of horizontal bands
   rather than hard-cutting. It costs the scenes nothing - the engine does it on
   `replace()` and `reset()`.
@@ -148,7 +149,8 @@ No event needs anything beyond the direction keys plus one action button.
 - The engine underneath: 320×180 at a whole-number scale, fixed 60 FPS, scene
   stack, particle pool, screen shake, hit-stop.
 - Every sprite, letter and sound effect generated in code. There is not a single
-  image file in this project, and one audio file: the music for Choux Business.
+  image file in this project, and two audio files: the music for Cut Above and
+  Choux Business.
 
 ## Where to change each event's difficulty
 
@@ -182,7 +184,7 @@ self-contained and registers itself on `ML.events`.
 | How a sound is made | the `SOUNDS` table in `js/audio.js` |
 | Music volume | `MUSIC_VOLUME` in `js/music.js`; `LEVEL` for one screen at a time |
 | The tunes, and which screen plays which | `TUNES` and `FOR` in `js/music.js` |
-| The recording in Choux Business | `FILES` in `js/music.js`; the file is in `audio/` |
+| The recordings, and how loud each is | `FILES` in `js/music.js`; the files are in `audio/`. To move one to another event, change that event's line in `FOR` |
 | Which rivals make way for people | `RIVAL_KEEP` in `js/tournament.js` |
 | The eight players' dads and colours | `SEATS` in `js/tournament.js` |
 | The sunset | the `STAGES` table in `js/sky.js`, one row per event |
@@ -199,7 +201,7 @@ in `index.html` matters — dependencies first, `main.js` last.
 ```
 index.html
 style.css
-audio/          the one recording
+audio/          the two recordings
 js/
   palette.js    the 16 colours, referenced by index everywhere
   font.js       5x7 bitmap font + drawText / drawTextCentered / drawTextWavy
