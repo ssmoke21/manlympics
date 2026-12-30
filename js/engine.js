@@ -21,7 +21,7 @@ ML.input = (function () {
     'ArrowUp': 'up', 'ArrowDown': 'down', 'ArrowLeft': 'left', 'ArrowRight': 'right',
     'Space': 'space', 'Enter': 'enter', 'NumpadEnter': 'enter', 'Escape': 'escape',
     'KeyW': 'w', 'KeyA': 'a', 'KeyS': 's', 'KeyD': 'd',
-    'ShiftLeft': 'shift', 'KeyM': 'm', 'KeyP': 'p',
+    'ShiftLeft': 'shift', 'KeyM': 'm', 'KeyN': 'n', 'KeyP': 'p',
     'Backspace': 'back'
   };
   // Fallback for events that arrive without a physical `code` (some remapped
@@ -31,7 +31,7 @@ ML.input = (function () {
     ' ': 'space', 'Spacebar': 'space', 'Enter': 'enter', 'Escape': 'escape', 'Esc': 'escape',
     'w': 'w', 'a': 'a', 's': 's', 'd': 'd',
     'W': 'w', 'A': 'a', 'S': 's', 'D': 'd',
-    'Shift': 'shift', 'm': 'm', 'M': 'm', 'p': 'p', 'P': 'p'
+    'Shift': 'shift', 'm': 'm', 'M': 'm', 'n': 'n', 'N': 'n', 'p': 'p', 'P': 'p'
   };
 
   // Keys whose browser default (scrolling, page nav) we swallow.
@@ -52,6 +52,7 @@ ML.input = (function () {
     if (!k) return;
     ML.sfx.unlock();
     if (!down[k]) { pressed[k] = true; anyPressedFlag = true; }
+    if (k === 'n' && !down[k] && ML.music) ML.music.toggle();
     down[k] = true;
     if (k === 'm') ML.sfx.toggleMute();
   }
@@ -207,6 +208,7 @@ ML.engine = (function () {
     var guard = 0;
     while (acc >= STEP && guard < 5) { step(STEP); acc -= STEP; guard++; }
     if (guard >= 5) acc = 0;
+    if (ML.music) ML.music.update(scenes);
     render();
     requestAnimationFrame(frame);
   }

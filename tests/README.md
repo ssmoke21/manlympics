@@ -12,7 +12,8 @@ node tests/tour.js .
 ```
 
 - `regress.js` has one check for each bug that has actually been found in play,
-  run against the real event scenes.
+  run against the real event scenes. It also checks the tunes are well formed,
+  the sky keeps time with the tournament, and the Free Play list.
 - `tour.js` plays whole tournaments: the cutscene, the scoring, the standings,
   the podium, records and two player mode. `tourbot.js` is its driver. It swaps
   the eight events for stand-ins with scripted scores.

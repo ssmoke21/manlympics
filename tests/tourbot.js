@@ -36,6 +36,7 @@ function resetStorage() { __store.clear(); }
 
 load('js/palette.js');
 load('js/engine.js');
+load('js/sky.js');
 
 const sfxLog = [];
 ML.sfx = { play: n => sfxLog.push(n), stopAllLoops() {}, startLoop() {}, stopLoop() {}, unlock() {}, toggleMute() {} };
@@ -229,8 +230,8 @@ function playTournament(opts) {
       const dw = (sc.__dwell = (sc.__dwell || 0) + 1);
       if (dw === 1) {
         log.announcements++;
-        const shout = seen.centered.find(c => c.y === 90);
-        const standing = seen.centered.find(c => c.y === 112);
+        const shout = seen.centered.find(c => c.y === 136);
+        const standing = seen.centered.find(c => c.y === 158);
         log.shouts.push(shout && shout.s);
         log.standings_lines.push(standing && standing.s);
       }
@@ -254,7 +255,7 @@ function playTournament(opts) {
         press('enter');
       }
 
-    } else if (key === 'tournament_standings') {
+    } else if (key === 'tournament_standings' || key === 'tournament_final') {
       const rows = readStandings();
       if (centeredContains(/^CAUGHT$/) && !sc.__caughtLogged) { sc.__caughtLogged = true; log.caughtSeen++; }
 

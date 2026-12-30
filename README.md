@@ -38,7 +38,8 @@ Then open the address it prints.
 In the two player tournament the players take turns, so they share one set of
 controls rather than splitting the keyboard.
 
-`Enter` confirms on menus. `Escape` pauses. `M` mutes.
+`Enter` confirms on menus. `Escape` pauses. `M` mutes everything, and
+`N` switches off just the music and leaves the effects on.
 
 Each event opens with a card giving its rules and controls. It **waits for**
 **Space** rather than timing out, so there is as long as you like to read it.
@@ -64,7 +65,8 @@ No event needs anything beyond the direction keys plus one action button.
   player one pink, player two orange.
 - **Free Play.** Pick any single event and chase a personal best. The result
   screen drops you straight back on the event list, because in Free Play you
-  are almost always going again.
+  are almost always going again. The list shows your best score beside each
+  event and keeps the cursor on the one you just played.
 - **Records.** A top score for every event, the sum of those eight bests out of
   8000, and the best tournament you have ever finished - points, placing, and
   how many you have won. Records are set from **both** modes, because a good
@@ -72,6 +74,12 @@ No event needs anything beyond the direction keys plus one action button.
   the machine's record. Hold Backspace on the records screen to wipe it.
 - **An announcer** before every event: what it is, a line about it, and where
   you stand in the table before you play it.
+- **One afternoon.** A tournament starts at midday and the sun gets lower with
+  every event, until the podium happens at dusk. It is still only the sixteen
+  colours: the sunset is dithered. Menus and Free Play are always midday.
+- **Music.** Eight tunes, written out as notes in `js/music.js` and played by
+  the same synthesizer as the effects. Grill Sergeant and the standings are kept
+  very quiet on purpose, because in both of those the sounds matter.
 - **Scene transitions.** Every screen change retracts a set of horizontal bands
   rather than hard-cutting. It costs the scenes nothing - the engine does it on
   `replace()` and `reset()`.
@@ -166,6 +174,9 @@ self-contained and registers itself on `ML.events`.
 | The 16 colours of the whole game | `js/palette.js` |
 | Overall sound volume | `MASTER_VOLUME` at the top of `js/audio.js` |
 | How a sound is made | the `SOUNDS` table in `js/audio.js` |
+| Music volume | `MUSIC_VOLUME` in `js/music.js`; `LEVEL` for one screen at a time |
+| The tunes, and which screen plays which | `TUNES` and `FOR` in `js/music.js` |
+| The sunset | the `STAGES` table in `js/sky.js`, one row per event |
 | The look of the player and opponents | `PLAYER_LOOK` and `figure()` in `js/sprites.js` |
 | Menu wording, title cards, result cards | `js/ui.js` |
 
@@ -184,7 +195,9 @@ js/
   font.js       5x7 bitmap font + drawText / drawTextCentered / drawTextWavy
   sprites.js    every sprite, as text; baked to canvases once at startup
   audio.js      WebAudio sound effects, all synthesized
+  music.js      the tunes, and which screen plays which
   engine.js     game loop, scene stack, input, particles, shake, hit-stop
+  sky.js        the time of day, from midday to dusk
   ui.js         title screen, menus, title/result cards, pause overlay
   records.js    top scores per event and per tournament, in localStorage
   opponents.js  the six rivals and the maths that rolls their scores

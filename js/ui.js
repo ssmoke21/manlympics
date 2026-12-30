@@ -72,38 +72,25 @@ ML.ui = (function () {
 
   // ------------------------------------------------------- backyard backdrop
 
-  var clouds = [
-    { x: 30, y: 18, sp: 3.0, s: 'cloud_b' },
-    { x: 140, y: 30, sp: 2.0, s: 'cloud_a' },
-    { x: 250, y: 14, sp: 2.6, s: 'cloud_a' },
-    { x: 200, y: 44, sp: 1.4, s: 'cloud_b' }
-  ];
-
+  // The sky itself, and what time it is, is sky.js.
   function backdrop(ctx, t, groundY) {
     groundY = groundY === undefined ? 118 : groundY;
 
-    ML.engine.rect(0, 0, W, groundY, P.SKY, ctx);
-    ML.engine.rect(0, 0, W, 26, P.SKY_DEEP, ctx);
-    ML.engine.rect(0, 26, W, 4, P.SKY_DEEP, ctx);          // soft band
-    ML.engine.rect(0, 30, W, 2, P.SKY, ctx);
-
-    ML.drawSprite('sun', 268, 16, null, ctx);
-
-    for (var i = 0; i < clouds.length; i++) {
-      var c = clouds[i];
-      var x = (c.x + t * c.sp) % (W + 60) - 40;
-      ML.drawSprite(c.s, x, c.y, null, ctx);
-    }
+    var light = ML.sky.now();
+    var hedge = light.hedge === undefined ? null : { tint: light.hedge };
+    var wood = light.fence === undefined ? null : { tint: light.fence };
+    ML.sky.draw(ctx, t, groundY);
 
     // hedge line and fence behind the action
     for (var b = -10; b < W + 20; b += 26) {
-      ML.drawSprite('bush', b, groundY - 26, null, ctx);
+      ML.drawSprite('bush', b, groundY - 26, hedge, ctx);
     }
     for (var f = 0; f < W + 64; f += 64) {
-      ML.drawSprite('fence', f, groundY - 18, null, ctx);
+      ML.drawSprite('fence', f, groundY - 18, wood, ctx);
     }
 
-    ML.engine.rect(0, groundY, W, H - groundY, P.GRASS, ctx);
+    ML.engine.rect(0, groundY, W, H - groundY,
+      light.grass === undefined ? P.GRASS : light.grass, ctx);
     ML.engine.rect(0, groundY, W, 3, P.GRASS_DARK, ctx);
 
     // scattered tufts, fixed positions so they do not shimmer
@@ -301,7 +288,7 @@ ML.ui = (function () {
         if (Math.floor(t * 1.6) % 2 === 0) {
           ML.font.drawTextShadowCentered('PRESS ENTER', W / 2, 150, P.AMBER, ctx);
         }
-        ML.font.drawTextShadowCentered('M MUTES.  ESC PAUSES.', W / 2, 166, P.CREAM, ctx);
+        ML.font.drawTextShadowCentered('M SOUND.  N MUSIC.  ESC PAUSES.', W / 2, 166, P.CREAM, ctx);
       }
     };
   }
@@ -370,6 +357,8 @@ ML.ui = (function () {
     { key: 'groceries', label: '8 THE ONE-TRIPPER' }
   ];
 
+  var lastEvent = null;       // where the cursor goes when you come back
+
   function eventSelectScene() {
     var t = 0, note = 0;
     var items = EVENT_LIST.map(function (e) {
@@ -377,7 +366,9 @@ ML.ui = (function () {
       return { label: e.label, locked: !built, key: e.key };
     });
     var m = menu(items);
-    for (var i = 0; i < items.length; i++) if (!items[i].locked) { m.sel = i; break; }
+    var i;
+    for (i = 0; i < items.length; i++) if (!items[i].locked) { m.sel = i; break; }
+    for (i = 0; i < items.length; i++) if (items[i].key === lastEvent) m.sel = i;
 
     return {
       enter: function () { t = 0; },
@@ -388,6 +379,7 @@ ML.ui = (function () {
         if (r === 'locked') note = 1.6;
         if (r === 'go') {
           var key = m.items[m.sel].key;
+          lastEvent = key;
           ML.engine.replace(ML.events[key].scene({ mode: 'freeplay' }));
         }
         if (ML.input.justPressed('escape')) { ML.sfx.play('back'); ML.engine.replace(modeScene()); }
@@ -402,7 +394,17 @@ ML.ui = (function () {
 
         ML.font.drawTextCentered('FREE PLAY', W / 2, y + 6, P.AMBER, ctx);
         ML.engine.rect(x + 10, y + 16, w - 20, 1, P.GRAY, ctx);
-        drawMenu(m, W / 2, y + 24, ctx, 13);
+        ML.font.drawText('YOUR BEST', x + w - 12 - ML.font.width('YOUR BEST'), y + 20, P.GRAY, ctx);
+        for (var i = 0; i < m.items.length; i++) {
+          var it = m.items[i], ry = y + 31 + i * 13, chosen = (i === m.sel);
+          var best = ML.records ? ML.records.bestFor(it.key) : null;
+          var score = best === null ? '- - -' : String(best);
+          ML.font.drawTextShadow(it.label, x + 24, ry,
+            it.locked ? P.GRAY : (chosen ? P.ACCENT : P.CREAM), ctx);
+          ML.font.drawText(score, x + w - 12 - ML.font.width(score), ry,
+            best === null ? P.GRAY : (best >= 900 ? P.ACCENT : P.AMBER), ctx);
+          if (chosen) ML.font.drawText('>', x + 12, ry, P.ACCENT, ctx);
+        }
         ML.font.drawTextCentered(note > 0 ? 'THAT EVENT IS NOT BUILT YET' : 'ENTER SELECTS.  ESC GOES BACK.',
           W / 2, y + h - 12, note > 0 ? P.ACCENT : P.STEEL, ctx);
       }

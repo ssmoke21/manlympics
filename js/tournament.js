@@ -153,6 +153,13 @@ ML.tournament = (function () {
   function active() { return !!state; }
   function abandon() { state = null; }
   function snapshot() { return state; }
+
+  // 0 at midday for the first event, one step on per event, dusk at the podium.
+  // sky.js asks this rather than being told, so quitting resets it by itself.
+  function timeOfDay() {
+    if (!state) return 0;
+    return state.dusk ? state.order.length : state.round;
+  }
   function players() { return state ? state.players : 1; }
 
   function launchEvent() {
@@ -529,7 +536,7 @@ ML.tournament = (function () {
     }
 
     return {
-      key: 'tournament_standings',
+      key: isFinal ? 'tournament_final' : 'tournament_standings',
       enter: function () { ML.engine.clearParticles(); if (isFinal) ML.sfx.play('fanfare'); },
 
       update: function (dt) {
@@ -629,17 +636,17 @@ ML.tournament = (function () {
         ML.engine.rect(18, 152, 284, 1, P.GRAY, ctx);
 
         if (verdict === 'caught') {
-          ML.font.drawTextCentered('CAUGHT', W / 2, 158, P.ORANGE, ctx);
+          ML.font.drawTextCentered('CAUGHT', W / 2, 156, P.ORANGE, ctx);
         } else if (!isFinal) {
           var nextKey = state.order[state.round + 1];
           ML.font.drawTextCentered(
             nextKey ? 'NEXT: ' + eventName(nextKey) : 'NEXT: THE PODIUM',
-            W / 2, 158, P.STEEL, ctx);
+            W / 2, 156, P.STEEL, ctx);
         }
 
         if (Math.floor(t * 1.6) % 2 === 0) {
           ML.font.drawTextCentered(isFinal ? 'PRESS ENTER FOR THE TITLE' : 'PRESS ENTER',
-            W / 2, 168, P.AMBER, ctx);
+            W / 2, isFinal ? 161 : 166, P.AMBER, ctx);
         }
       }
     };
@@ -647,6 +654,7 @@ ML.tournament = (function () {
 
   // ========================================================= PODIUM SCREEN
   function podiumScene() {
+    state.dusk = true;                       // and it stays dark for the final table
     var t = 0;
     var finalTable = standingsThrough(state.order.length - 1);
     var top3 = finalTable.slice(0, 3);
@@ -818,11 +826,11 @@ ML.tournament = (function () {
 
       draw: function (ctx) {
         ML.ui.backdrop(ctx, t, 124);
-        ML.ui.dither(ctx);
 
-        // A solid band across the middle. Dither alone left the standings line
-        // sitting on top of the fence, which was almost unreadable.
-        var top = 34, h = state.players === 2 ? 108 : 96;
+        // A solid band along the bottom, and the open sky above it. This is the
+        // one screen between events with nothing else to look at, so it is where
+        // you notice how far the sun has got.
+        var h = state.players === 2 ? 108 : 96, top = H - h - 4;
         ML.engine.rect(0, top, W, h, P.CHARCOAL, ctx);
         ML.engine.rect(0, top, W, 1, P.CREAM, ctx);
         ML.engine.rect(0, top + h - 1, W, 1, P.CREAM, ctx);
@@ -849,6 +857,7 @@ ML.tournament = (function () {
     active: active,
     abandon: abandon,
     snapshot: snapshot,
+    timeOfDay: timeOfDay,
     players: players,
     competitors: competitors,
     rankOf: rankOf,

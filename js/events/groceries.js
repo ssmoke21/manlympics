@@ -510,8 +510,7 @@ ML.events.groceries = (function () {
     }
 
     function drawWorld(ctx, cam) {
-      ML.engine.rect(0, 0, 320, 96, P.SKY, ctx);
-      ML.engine.rect(0, 0, 320, 40, P.SKY_DEEP, ctx);
+      ML.sky.draw(ctx, s.t, 96);
       ML.engine.rect(0, 96, 320, 84, P.GRASS, ctx);
       ML.engine.rect(0, 96, 320, 6, P.GRASS_DARK, ctx);
 
@@ -523,7 +522,8 @@ ML.events.groceries = (function () {
         for (var b = 34; b < 150; b += 10) {
           ML.engine.rect(hx, b, 320 - hx + 10, 1, P.WOOD_DARK, ctx);
         }
-        ML.engine.rect(hx + 14, 44, 22, 20, P.SKY_DEEP, ctx);      // a window
+        // a window, with the light on once it is getting late
+        ML.engine.rect(hx + 14, 44, 22, 20, ML.sky.stage() >= 6 ? P.AMBER : P.SKY_DEEP, ctx);
         ML.engine.frameRect(hx + 14, 44, 22, 20, P.CREAM, ctx);
         ML.engine.rect(hx, 20, 320 - hx + 10, 7, P.CHARCOAL, ctx); // the porch roof
       }
@@ -618,8 +618,7 @@ ML.events.groceries = (function () {
     }
 
     function drawLoad(ctx) {
-      ML.engine.rect(0, 0, 320, 96, P.SKY, ctx);
-      ML.engine.rect(0, 0, 320, 40, P.SKY_DEEP, ctx);
+      ML.sky.draw(ctx, s.t, 96);
       ML.engine.rect(0, 96, 320, 84, P.GRASS, ctx);
       ML.engine.rect(0, 96, 320, 6, P.GRASS_DARK, ctx);
       ML.engine.rect(0, 126, 320, 24, P.GRAY, ctx);

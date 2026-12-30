@@ -35,7 +35,7 @@ global.AudioContext = FakeAudio;
 global.localStorage = { getItem: () => null, setItem() {}, removeItem() {} };
 global.document = { createElement: () => ({ getContext: () => anything(), width: 0, height: 0 }) };
 
-['palette', 'font', 'sprites', 'audio', 'engine', 'ui', 'records', 'opponents', 'cutscene', 'tournament']
+['palette', 'font', 'sprites', 'audio', 'music', 'engine', 'sky', 'ui', 'records', 'opponents', 'cutscene', 'tournament']
   .forEach(f => load('js/' + f + '.js'));
 const EVENTS = ['pouring', 'grilling', 'chopping', 'mowing', 'jaropening', 'parking', 'creampuffs', 'groceries'];
 EVENTS.forEach(f => load('js/events/' + f + '.js'));
@@ -158,6 +158,84 @@ console.log('\n--- the beer ---');
   for (let i = 0; i < 200; i++) { step(1, { space: true, right: i < 45 }); look(); }
   for (let i = 0; i < 1500; i++) { step(1, null, i % 12 === 0 ? ((i / 12) % 2 ? 'left' : 'right') : null); look(); }
   ok(!bad, 'draws through pouring, lifting, drinking and putting it down', bad || '');
+}
+
+console.log('\n--- the tunes ---');
+{
+  const M = ML.music, broken = [];
+  for (const name of Object.keys(M.TUNES)) {
+    const t = M.TUNES[name], beats = {};
+    for (const part of ['lead', 'harm', 'bass', 'drum']) {
+      const p = M.parse(t[part]);
+      if (!p) continue;
+      beats[p.length] = true;
+      const bars = t[part].split('|').map(b => b.trim().split(/\s+/).length);
+      if (new Set(bars).size > 1) broken.push(name + ' ' + part + ' has uneven bars ' + bars);
+      if (part !== 'drum') p.forEach(n => { if (n && !n.freq) broken.push(name + ' ' + part + ': ' + n.name); });
+      else p.forEach(n => { if (n && !/^[ksh]$/.test(n.name)) broken.push(name + ' drum: ' + n.name); });
+    }
+    if (Object.keys(beats).length !== 1) broken.push(name + ' parts differ in length ' + Object.keys(beats));
+  }
+  ok(!broken.length, 'every part of every tune is well formed and the same length', broken.join(' / '));
+  const missing = Object.keys(M.FOR).filter(k => !M.TUNES[M.FOR[k]]);
+  ok(!missing.length, 'every screen asks for a tune that exists', missing.join());
+  ok(EVENTS.every(k => M.FOR[k] && M.LEVEL[k] < 1), 'every event has a tune, quieter than the menus');
+  const board = M.TUNES[M.FOR.tournament_standings];
+  ok(!board.lead && !board.harm && !board.drum
+    && M.parse(board.bass).every(n => !n || n.freq < 200),
+    'the standings are quiet enough to hear him in: low notes only');
+  start('mowing'); step(1, null, 'escape');
+  const under = { key: 'mowing' }, over = { opaque: false };
+  const a = M.choose([under]), b = M.choose([under, over]);
+  ok(a.name === b.name && b.level < a.level, 'pausing keeps the tune and turns it down');
+  ok(M.choose([{}]).name === 'menu', 'and anything else is a menu');
+  const was = M.isOn(); M.toggle();
+  ok(M.isOn() !== was, 'the music can be switched off on its own'); M.toggle();
+}
+
+console.log('\n--- the sky ---');
+{
+  const T = ML.tournament;
+  T.abandon();
+  ok(ML.sky.stage() === 0, 'is midday outside a tournament');
+  T.begin(1);
+  const seenAt = [];
+  for (let r = 0; r < 8; r++) { T.snapshot().round = r; seenAt.push(ML.sky.stage()); }
+  ok(seenAt.join() === '0,1,2,3,4,5,6,7', 'moves on once per event', '(' + seenAt + ')');
+  for (const c of T.competitors()) for (let r = 0; r < 8; r++) { T.snapshot().raw[c.id][r] = 500; T.snapshot().flags[c.id][r] = {}; }
+  T.podiumScene();
+  ok(ML.sky.stage() === ML.sky.STAGES.length - 1, 'reaches dusk at the podium');
+  T.snapshot().round = 7;
+  ok(ML.sky.stage() === 8, 'and stays there for the final table');
+  let sinking = true;
+  for (let i = 1; i < ML.sky.STAGES.length; i++) if (ML.sky.STAGES[i].sun <= ML.sky.STAGES[i - 1].sun) sinking = false;
+  ok(sinking, 'with the sun lower every time');
+  T.abandon();
+  ok(ML.sky.stage() === 0, 'and quitting puts it back to midday');
+}
+
+console.log('\n--- the Free Play list ---');
+{
+  const bestFor = ML.records.bestFor;
+  ML.records.bestFor = k => (k === 'mowing' ? 745 : null);
+  const drawn = [];
+  const dt = ML.font.drawText, ds = ML.font.drawTextShadow, dc = ML.font.drawTextCentered, dsc = ML.font.drawTextShadowCentered;
+  ML.font.drawText = ML.font.drawTextShadow = (s, x, y, c) => drawn.push({ s, x, y, c });
+  ML.font.drawTextCentered = ML.font.drawTextShadowCentered = () => {};
+  const look = () => { drawn.length = 0; ML.engine.top().draw(anything()); return drawn.slice(); };
+  const cursorOn = d => { const c = d.find(q => q.s === '>'); const l = d.find(q => q.y === c.y && /^\d /.test(q.s)); return l.s; };
+  ML.engine.reset(ML.ui.eventSelectScene());
+  let d = look();
+  const row = d.find(q => /CUT ABOVE/.test(q.s));
+  ok(d.some(q => q.s === '745' && q.y === row.y), 'shows your best beside the event');
+  ok(d.filter(q => q.s === '- - -').length === 7, 'and a gap beside the ones you have not played');
+  step(1, null, 'down'); step(1, null, 'down'); step(1, null, 'down');
+  step(1, null, 'enter');
+  ok(ML.engine.top().key === 'mowing', 'picks the event under the cursor', '(' + ML.engine.top().key + ')');
+  ML.engine.reset(ML.ui.eventSelectScene());
+  ok(cursorOn(look()) === '4 CUT ABOVE', 'and comes back to the one you just played', '(' + cursorOn(look()) + ')');
+  ML.records.bestFor = bestFor;
+  ML.font.drawText = dt; ML.font.drawTextShadow = ds; ML.font.drawTextCentered = dc; ML.font.drawTextShadowCentered = dsc;
 }
 
 console.log(fails ? '\n' + fails + ' FAILURE(S)\n' : '\nall assertions passed\n');

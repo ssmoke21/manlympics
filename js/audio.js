@@ -17,7 +17,7 @@ window.ML = window.ML || {};
 ML.sfx = (function () {
   var MASTER_VOLUME = 0.35;
 
-  var actx = null, master = null, noiseBuf = null;
+  var actx = null, master = null, musicBus = null, noiseBuf = null;
   var muted = false;
   var wanted = {};           // loops that should be running, muted or not
   var loops = {};
@@ -31,6 +31,11 @@ ML.sfx = (function () {
     master.gain.value = muted ? 0 : MASTER_VOLUME;
     master.connect(actx.destination);
 
+    // music has its own fader, so it can duck without touching the effects
+    musicBus = actx.createGain();
+    musicBus.gain.value = 0;
+    musicBus.connect(master);
+
     // one second of white noise, reused by every noisy sound
     var len = Math.floor(actx.sampleRate);
     noiseBuf = actx.createBuffer(1, len, actx.sampleRate);
@@ -43,7 +48,7 @@ ML.sfx = (function () {
 
   // A single oscillator note with an attack/decay envelope.
   function tone(o) {
-    var t0 = now() + (o.delay || 0);
+    var t0 = o.at === undefined ? now() + (o.delay || 0) : o.at;
     var osc = actx.createOscillator();
     var g = actx.createGain();
     osc.type = o.type || 'square';
@@ -63,7 +68,7 @@ ML.sfx = (function () {
     } else {
       osc.connect(g);
     }
-    g.connect(master);
+    g.connect(o.out || master);
     osc.start(t0);
     osc.stop(t0 + o.dur + 0.02);
     return node;
@@ -71,7 +76,7 @@ ML.sfx = (function () {
 
   // A burst of filtered white noise.
   function noise(o) {
-    var t0 = now() + (o.delay || 0);
+    var t0 = o.at === undefined ? now() + (o.delay || 0) : o.at;
     var src = actx.createBufferSource();
     src.buffer = noiseBuf;
     src.loop = true;
@@ -85,7 +90,7 @@ ML.sfx = (function () {
     g.gain.setValueAtTime(0.0001, t0);
     g.gain.exponentialRampToValueAtTime(vol, t0 + (o.atk === undefined ? 0.005 : o.atk));
     g.gain.exponentialRampToValueAtTime(0.0001, t0 + o.dur);
-    src.connect(f); f.connect(g); g.connect(master);
+    src.connect(f); f.connect(g); g.connect(o.out || master);
     src.start(t0);
     src.stop(t0 + o.dur + 0.02);
   }
@@ -265,6 +270,15 @@ ML.sfx = (function () {
     stopAllLoops: function () {
       wanted = {};
       for (var k in loops) if (loops.hasOwnProperty(k)) this.stopLoop(k);
+    },
+
+    // --- for music.js, which books its notes slightly ahead of time
+    clock: function () { return (actx && actx.state === 'running') ? actx.currentTime : null; },
+    note: function (o) { o.out = musicBus; tone(o); },
+    hit: function (o) { o.out = musicBus; noise(o); },
+    musicLevel: function (v) {
+      musicBus.gain.cancelScheduledValues(now());
+      musicBus.gain.setTargetAtTime(v, now(), 0.06);
     },
 
     isMuted: function () { return muted; },
