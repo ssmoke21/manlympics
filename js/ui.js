@@ -300,8 +300,8 @@ ML.ui = (function () {
     var m = menu([
       { label: 'TOURNAMENT', locked: false, players: 1,
         hint: 'ALL EIGHT EVENTS AGAINST ALL SIX RIVALS' },
-      { label: 'TOURNAMENT - TWO PLAYERS', locked: false, players: 2,
-        hint: 'TAKE TURNS. THE RIVALS STILL PLAY.' },
+      { label: 'TOURNAMENT - 2 TO 8 PLAYERS', locked: false, company: true,
+        hint: 'TAKE TURNS. RIVALS FILL THE GAPS.' },
       { label: 'FREE PLAY', locked: false, hint: 'ONE EVENT, CHASE A PERSONAL BEST' },
       { label: 'RECORDS', locked: false, records: true,
         hint: 'THE TOP SCORES ON THIS MACHINE' }
@@ -316,7 +316,7 @@ ML.ui = (function () {
         if (r === 'locked') note = 1.6;
         if (r === 'go') {
           var pick = m.items[m.sel];
-          if (pick.players === 2) ML.engine.replace(ML.tournament.nameScene());
+          if (pick.company) ML.engine.replace(ML.tournament.nameScene());
           else if (pick.players) ML.tournament.begin(pick.players);
           else if (pick.records) ML.engine.replace(recordsScene());
           else ML.engine.replace(eventSelectScene());

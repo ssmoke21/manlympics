@@ -8,8 +8,8 @@ an Olympic final.
 board. The engine, art system, sound, title screen and menus are done, along
 with every event: *The Pour*, *Grill Sergeant*, *Splitting Image*, *Cut Above*,
 *Death Grip*, *Back It In*, *Choux Business* and *The One-Tripper*. Tournament
-mode runs all eight against the six rivals - on your own, or two of you passing
-the keyboard - with an announcer before each event, standings between them and
+mode runs all eight against the rivals - on your own, or up to eight of you
+passing the keyboard - with an announcer before each event, standings between them and
 a podium at the end.
 
 ---
@@ -30,12 +30,12 @@ Then open the address it prints.
 
 ## Controls
 
-| | Player 1 | Player 2 |
-|---|---|---|
-| Move / aim | Arrow keys | Arrow keys |
-| Action | Space | Space |
+| | Everybody |
+|---|---|
+| Move / aim | Arrow keys |
+| Action | Space |
 
-In the two player tournament the players take turns, so they share one set of
+With more than one player you take turns, so everybody shares one set of
 controls rather than splitting the keyboard.
 
 `Enter` confirms on menus. `Escape` pauses. `M` mutes everything, and
@@ -51,20 +51,22 @@ No event needs anything beyond the direction keys plus one action button.
 
 ## What's built
 
-- **Tournament mode, one or two players.** All eight events in order against the
-  six rivals. After each one the opponents' scores tick in one at a time, then a
+- **Tournament mode, one to eight players.** All eight events in order against
+  the rivals. After each one the opponents' scores tick in one at a time, then a
   standings screen shows cumulative medal points (10-8-6-5-4-3-2-1) with your row
   highlighted and the rows sliding to their new places rather than snapping. A
   podium closes it out. The rivals never actually play the minigames - their
   scores are rolled from four stats against per-event weights, in
   `js/opponents.js`.
-- **Two player tournament.** Pass and play. Player one plays an event, hands the
-  keyboard over, player two plays the same event, and only then do the rivals
-  post their scores - so it is an eight way table, which is why the points run
-  down to 1 for eighth. **Both players use the same controls**, arrows and space,
-  because they never play at once. The two are told apart by colour throughout:
-  player one pink, player two orange. Each types a name before it starts; names
-  are remembered on that machine, and leaving one blank gives PLAYER 1 or 2.
+- **Up to eight players, pass and play.** Everybody plays an event in turn,
+  handing the keyboard on, and only then do the rivals post their scores. The
+  field is never bigger than eight, which is why the points run down to 1 for
+  eighth: two players meet all six rivals, and after that each extra person takes
+  a rival's place, until eight of you play nobody else. Each player has a colour
+  and a dad to match, and types a name before it starts; names are remembered on
+  that machine, and leaving one blank gives PLAYER 1, PLAYER 2 and so on. Equal
+  scores share the better place. Every extra player makes it longer, since
+  everyone plays all eight events.
 - **Free Play.** Pick any single event and chase a personal best. The result
   screen drops you straight back on the event list, because in Free Play you
   are almost always going again. The list shows your best score beside each
@@ -72,8 +74,8 @@ No event needs anything beyond the direction keys plus one action button.
 - **Records.** A top score for every event, the sum of those eight bests out of
   8000, and the best tournament you have ever finished - points, placing, and
   how many you have won. Records are set from **both** modes, because a good
-  score is a good score, and in a two player tournament either player can take
-  the machine's record. Hold Backspace on the records screen to wipe it.
+  score is a good score, and with several players any of you can take the
+  machine's record. A tournament with no rivals in it does not count as a win. Hold Backspace on the records screen to wipe it.
 - **An announcer** before every event: what it is, a line about it, and where
   you stand in the table before you play it.
 - **One afternoon.** A tournament starts at midday and the sun gets lower with
@@ -81,7 +83,9 @@ No event needs anything beyond the direction keys plus one action button.
   colours: the sunset is dithered. Menus and Free Play are always midday.
 - **Music.** Eight tunes, written out as notes in `js/music.js` and played by
   the same synthesizer as the effects. Grill Sergeant and the standings are kept
-  very quiet on purpose, because in both of those the sounds matter.
+  very quiet on purpose, because in both of those the sounds matter. Choux
+  Business has a real recording instead, *The Emperor's Final Stand*, made with
+  Suno. If it will not load, a tune plays in its place.
 - **Scene transitions.** Every screen change retracts a set of horizontal bands
   rather than hard-cutting. It costs the scenes nothing - the engine does it on
   `replace()` and `reset()`.
@@ -143,8 +147,8 @@ No event needs anything beyond the direction keys plus one action button.
   hit the path.
 - The engine underneath: 320×180 at a whole-number scale, fixed 60 FPS, scene
   stack, particle pool, screen shake, hit-stop.
-- Every sprite, letter and sound generated in code. There is not a single image
-  or audio file in this project.
+- Every sprite, letter and sound effect generated in code. There is not a single
+  image file in this project, and one audio file: the music for Choux Business.
 
 ## Where to change each event's difficulty
 
@@ -178,6 +182,9 @@ self-contained and registers itself on `ML.events`.
 | How a sound is made | the `SOUNDS` table in `js/audio.js` |
 | Music volume | `MUSIC_VOLUME` in `js/music.js`; `LEVEL` for one screen at a time |
 | The tunes, and which screen plays which | `TUNES` and `FOR` in `js/music.js` |
+| The recording in Choux Business | `FILES` in `js/music.js`; the file is in `audio/` |
+| Which rivals make way for people | `RIVAL_KEEP` in `js/tournament.js` |
+| The eight players' dads and colours | `SEATS` in `js/tournament.js` |
 | The sunset | the `STAGES` table in `js/sky.js`, one row per event |
 | The look of the player and opponents | `PLAYER_LOOK` and `figure()` in `js/sprites.js` |
 | Menu wording, title cards, result cards | `js/ui.js` |
@@ -192,6 +199,7 @@ in `index.html` matters — dependencies first, `main.js` last.
 ```
 index.html
 style.css
+audio/          the one recording
 js/
   palette.js    the 16 colours, referenced by index everywhere
   font.js       5x7 bitmap font + drawText / drawTextCentered / drawTextWavy
@@ -278,7 +286,7 @@ not points, and spells out what is actually scored.
 
 Note on the brief: it listed *Versus* as a third mode, described as "two humans
 on one keyboard, taking turns, with the six AI opponents also competing and
-eight-way standings". That is a two player tournament, so rather than build a
+eight-way standings". That is a tournament with more people in it, so rather than build a
 separate mode beside Tournament it became a player count on it. Nothing in the
 description was dropped.
 

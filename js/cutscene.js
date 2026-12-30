@@ -239,14 +239,15 @@ ML.cutscene = (function () {
   // =================================================================== scene
   /*
      opts.then      called once the cutscene is over (or skipped)
-     opts.players   1 or 2, so the last beat lines up the right number of dads
+     opts.people    sprite names of whoever is playing, for the last beat
+     opts.rivals    who gets introduced; with eight players, nobody
   */
   function introScene(opts) {
     opts = opts || {};
     ensureSprites();
 
-    var roster = ML.opponents.roster;
-    var players = opts.players === 2 ? 2 : 1;
+    var roster = opts.rivals || ML.opponents.roster;
+    var people = opts.people || ['player'];
     var t = 0, beat = 0, beatT = 0, chimed = false;
 
     // one beat per rival, then the call, then everybody falls in
@@ -328,9 +329,8 @@ ML.cutscene = (function () {
 
     function drawFallInBeat(ctx) {
       var gy = CONFIG.GROUND_Y + 6;
-      var line = [];
+      var line = people.slice();
       var i;
-      for (i = 0; i < players; i++) line.push(i === 1 ? 'player2' : 'player');
       for (i = 0; i < roster.length; i++) line.push(roster[i].id);
 
       // they arrive one after another, left to right
@@ -349,7 +349,7 @@ ML.cutscene = (function () {
       ML.engine.rect(0, 124, W, 56, P.INK, ctx);
       ML.engine.rect(0, 124, W, 1, P.CREAM, ctx);
       ML.ui.bigTextWavy('THE MAN-LYMPICS', W / 2, 128, P.AMBER, 2, t, 1.4, ctx);
-      ML.font.drawTextCentered((players + roster.length) + ' COMPETITORS.  EIGHT EVENTS.',
+      ML.font.drawTextCentered(line.length + ' COMPETITORS.  EIGHT EVENTS.',
         W / 2, 150, P.CREAM, ctx);
       ML.font.drawTextCentered('ONE AFTERNOON.', W / 2, 162, P.STEEL, ctx);
     }

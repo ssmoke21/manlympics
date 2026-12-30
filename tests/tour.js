@@ -19,7 +19,8 @@ function expectedPoints(results) {
   for (const res of results) for (const row of res.rows) totals[row.name] = 0;
   for (const res of results) {
     const rows = res.rows.slice().sort((a, b) => b.score - a.score);
-    rows.forEach((r, i) => { totals[r.name] += MEDALS[i] === undefined ? 0 : MEDALS[i]; });
+    // equal scores share the better place
+    rows.forEach(r => { totals[r.name] += MEDALS[rows.findIndex(x => x.score === r.score)] || 0; });
   }
   return totals;
 }
@@ -257,6 +258,19 @@ console.log('\n--- two players, pass and play ---');
   ok(hand.length > 0 && hand.every(h => h.scoredLine === 'PLAYER 1 SCORED'
      && h.nextLine === 'PLAYER 2, SAME EVENT'),
      'the handover names who just played and who is up');
+
+  for (let n = 3; n <= 8; n++) {
+    const r = playTournament({ players: n, score: () => 400 + Math.round(Math.random() * 500), catchStalin: true, skipIntro: true });
+    const rivals = r.finalTable.filter(x => !/^PLAYER/.test(x.name)).length;
+    ok(r.results.length === 8 && r.reachedTitle && r.handovers === 8 * (n - 1)
+      && r.finalTable.length === 8 && rivals === 8 - n && drift(r) === 0,
+      n + ' players: ' + rivals + ' rivals, a field of eight, and it adds up',
+      '(' + r.results.length + ' events, ' + r.handovers + ' handovers, out by ' + drift(r) + ')');
+  }
+  {
+    const r = playTournament({ players: 8, score: () => 640, skipIntro: true });
+    ok(r.finalTable.every(x => x.points === 80), 'eight identical scores all get first place points');
+  }
 
   const solo = playTournament({ score: () => 700, skipIntro: true });
   ok(solo.results.every(res => res.rows.length === 7), 'one player is still a seven strong field');

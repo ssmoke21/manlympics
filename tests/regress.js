@@ -18,8 +18,9 @@ const anything = () => new Proxy(function () {}, {
   set: () => true, apply: () => anything()
 });
 let looping = 0;                      // how many looped sounds are running
+let audioClock = null;
 class FakeAudio {
-  constructor() { this.currentTime = 0; this.sampleRate = 8000; this.state = 'running'; this.destination = {}; }
+  constructor() { audioClock = this; this.currentTime = 0; this.sampleRate = 8000; this.state = 'running'; this.destination = {}; }
   resume() {}
   createBuffer() { return { getChannelData: () => new Float32Array(8) }; }
   createBufferSource() {
@@ -178,7 +179,7 @@ console.log('\n--- the tunes ---');
     if (Object.keys(beats).length !== 1) broken.push(name + ' parts differ in length ' + Object.keys(beats));
   }
   ok(!broken.length, 'every part of every tune is well formed and the same length', broken.join(' / '));
-  const missing = Object.keys(M.FOR).filter(k => !M.TUNES[M.FOR[k]]);
+  const missing = Object.keys(M.FOR).filter(k => !M.TUNES[M.FOR[k]] && !M.FILES[M.FOR[k]]);
   ok(!missing.length, 'every screen asks for a tune that exists', missing.join());
   ok(EVENTS.every(k => M.FOR[k] && M.LEVEL[k] < 1), 'every event has a tune, quieter than the menus');
   const board = M.TUNES[M.FOR.tournament_standings];
@@ -192,6 +193,38 @@ console.log('\n--- the tunes ---');
   ok(M.choose([{}]).name === 'menu', 'and anything else is a menu');
   const was = M.isOn(); M.toggle();
   ok(M.isOn() !== was, 'the music can be switched off on its own'); M.toggle();
+}
+
+console.log('\n--- the recording in Choux Business ---');
+{
+  const M = ML.music, made = [];
+  global.Audio = class {
+    constructor(src) { this.src = src; this.paused = true; this.volume = 1; this.currentTime = 0; this.on = {}; made.push(this); }
+    play() { this.paused = false; return Promise.resolve(); }
+    pause() { this.paused = true; }
+    addEventListener(n, f) { this.on[n] = f; }
+  };
+  ML.sfx.play('tick');                       // the first key makes the audio
+  const run = (key, n) => { for (let i = 0; i < n; i++) { audioClock.currentTime += 1 / 60; M.update([{ key }]); } };
+  for (const f of Object.values(M.FILES)) ok(fs.existsSync(path.join(ROOT, f.src)), 'is in the project', f.src);
+  run('menu', 40);
+  const a = made[0];
+  ok(made.length === 1 && a.paused, 'loads early but stays quiet on the menus');
+  a.currentTime = 20;
+  run('creampuffs', 60);
+  ok(!a.paused && a.volume > 0.1 && a.volume < 0.4 && a.currentTime === 0 && a.loop, 'plays from the top, on a loop, turned down', '(' + a.volume.toFixed(2) + ')');
+  ML.sfx.stopAllLoops(); run('creampuffs', 1);
+  ok(!a.paused, 'is not cut off by the sound effects stopping');
+  ML.sfx.toggleMute(); run('creampuffs', 60);
+  ok(a.volume === 0, 'M mutes it'); ML.sfx.toggleMute();
+  run('creampuffs', 60); M.toggle(); run('creampuffs', 60);
+  ok(a.paused, 'N stops it'); M.toggle();
+  run('creampuffs', 60); run('groceries', 60);
+  ok(a.paused && M.current() === 'tiptoe', 'and it does not follow you into the next event');
+  run('creampuffs', 60); audioClock.currentTime += 1; run('groceries', 2);
+  ok(a.paused, 'even on a computer managing one frame a second');
+  a.on.error(); run('creampuffs', 5);
+  ok(M.current() === 'lounge', 'if the file will not play there is a tune instead');
 }
 
 console.log('\n--- the sky ---');
@@ -255,7 +288,10 @@ console.log('\n--- names, with the real keyboard code ---');
   };
   const type = s => s.split('').forEach(c => hit(c));
   const T = ML.tournament, humans = () => T.competitors().filter(c => c.isPlayer).map(c => c.name).join();
-  const openNames = () => { T.abandon(); ML.engine.reset(ML.ui.modeScene()); hit('ArrowDown'); hit('Enter'); };
+  const openNames = (n) => {
+    T.abandon(); ML.engine.reset(ML.ui.modeScene());
+    hit('ArrowDown'); hit('Enter'); hit(String(n || 2)); hit('Enter');
+  };
   const shows = () => {
     const out = [], dc = ML.font.drawTextCentered;
     ML.font.drawTextCentered = s => out.push(s);
@@ -267,7 +303,7 @@ console.log('\n--- names, with the real keyboard code ---');
   const sound = () => ML.sfx.isMuted() + '/' + ML.music.isOn();
   const before = sound();
   openNames();
-  ok(ML.engine.top().key === 'names', 'two players are asked who they are');
+  ok(ML.engine.top().key === 'names', 'players are asked who they are');
   type('Norman'); hit('Enter');
   ok(!T.active(), 'both of them, before anything starts');
   type('mim'); hit('Enter');
@@ -291,8 +327,23 @@ console.log('\n--- names, with the real keyboard code ---');
 
   openNames(); type(' Big  Zo\u00eb#Longname'); hit('Enter'); hit('Escape'); hit('Enter'); type('x'); hit('Enter');
   ok(humans() === 'BIG ZOELON,X', 'spaces, accents, symbols and length are tidied, and Escape steps back', '(' + humans() + ')');
-  openNames(); hit('Escape');
-  ok(!ML.engine.top().key && !T.active(), 'Escape from the first name goes back to the menu');
+  openNames(); hit('Escape'); hit('Escape');
+  ok(!ML.engine.top().key && !T.active(), 'Escape from the first name goes back, and back again to the menu');
+
+  Object.keys(stored).forEach(k => delete stored[k]);
+  openNames(8);
+  'ABCDEFGH'.split('').forEach(c => { type(c + c); hit('Enter'); });
+  ok(humans() === 'AA,BB,CC,DD,EE,FF,GG,HH' && T.competitors().length === 8, 'eight can play', '(' + humans() + ')');
+  T.abandon(); ML.engine.reset(ML.ui.modeScene()); hit('ArrowDown'); hit('Enter');
+  ok(shows().some(s => /< 8 >/.test(s)), 'and the number is remembered too');
+  hit('ArrowRight'); hit('ArrowLeft'); hit('ArrowLeft');
+  ok(shows().some(s => /< 6 >/.test(s)), 'the arrows change it, and stop at eight');
+  openNames(8); type('butkus'); hit('Enter'); type('stalin'); hit('Enter');
+  ok(!shows().some(s => /ALREADY/.test(s)), 'a rival who is not playing does not own his name');
+
+  const faces = T.SEATS.map(q => q.col);
+  ok(new Set(faces).size === 8 && !faces.includes(ML.palette.STEEL),
+    'all eight have their own colour, and none matches the row it is drawn on');
 
   // the longest names there can be, on every screen that shows them
   T.begin(2, ['WWWWWWWWWW', 'MMMMMMMMMM']);
@@ -309,6 +360,15 @@ console.log('\n--- names, with the real keyboard code ---');
   look(T.eventResultScene({ score: 800 }), 900);
   look(T.standingsScene(), 60);
   s.round = 7; look(T.podiumScene(), 300);
+  for (const n of [3, 8]) {
+    T.begin(n, Array(n).fill('WWWWWWWWWW'));
+    const q = T.snapshot();
+    T.competitors().forEach((c, i) => { for (let r = 0; r < 8; r++) { q.raw[c.id][r] = 900 - i * 90; q.flags[c.id][r] = {}; q.rolled[r] = true; } });
+    q.round = 3; look(T.announcerScene(), 5);
+    q.turn = n - 1; look(T.eventResultScene({ score: 800 }), 900);
+    q.round = 7; look(T.podiumScene(), 300);
+  }
+  look(T.nameScene(), 2);
   Object.assign(ML.font, real);
   ok(!wide.length, 'the longest names fit on every screen', wide.join(' / '));
 

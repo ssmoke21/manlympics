@@ -1,5 +1,6 @@
 /*
-  AUDIO - every sound is synthesized with WebAudio. There are no audio files.
+  AUDIO - every sound effect is synthesized with WebAudio. No audio files here;
+  the one recording in the game belongs to music.js.
 
   ML.sfx.play('chop')          one-shot
   ML.sfx.startLoop('mow')      looping sound (the mower)

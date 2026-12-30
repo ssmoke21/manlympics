@@ -131,7 +131,8 @@ for (const key of T.CONFIG.EVENT_ORDER) {
 }
 
 // -------------------------------------------------- reading the screen
-const ROSTER_NAMES = ['YOU', 'PLAYER 1', 'PLAYER 2', 'ARNOLD', 'HUGO STIGLITZ',
+const ROSTER_NAMES = ['YOU', 'PLAYER 1', 'PLAYER 2', 'PLAYER 3', 'PLAYER 4',
+  'PLAYER 5', 'PLAYER 6', 'PLAYER 7', 'PLAYER 8', 'ARNOLD', 'HUGO STIGLITZ',
   'THE HULK', 'STALIN', 'DICK BUTKUS', 'DUKE SILVER'];
 
 // Standings rows: name at x=34, points right-aligned to x=296.
@@ -171,7 +172,7 @@ function centeredContains(re) { return seen.centered.some(c => re.test(c.s)); }
 /*
   Plays one whole tournament.
     opts.score(key)   the score the player posts in each event
-    opts.players      1 or 2
+    opts.players      1 to 8
     opts.catchStalin  press a key on every standings screen, all the way through
     opts.catchAfter   one press, this many frames after the scoreboard tell
     opts.skipIntro    ENTER out of the opening cutscene
@@ -249,7 +250,8 @@ function playTournament(opts) {
 
     } else if (key === 'tournament_result') {
       const rows = readEventRows();
-      const verdict = seen.centered.find(c => /^YOU FINISHED /.test(c.s) || /^PLAYER 1 \d/.test(c.s));
+      const verdict = seen.centered.find(c => /^YOU FINISHED /.test(c.s) || /^PLAYER 1 \d/.test(c.s)
+        || / TAKES THE EVENT$|^BEST OF THE PLAYERS|^DEAD HEAT$/.test(c.s));
       if (verdict && rows && rows.every(r => r.score !== null)) {
         log.results.push({ header: head, rows, verdict: verdict.s });
         press('enter');

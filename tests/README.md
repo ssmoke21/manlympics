@@ -15,7 +15,7 @@ node tests/tour.js .
   run against the real event scenes. It also checks the tunes are well formed,
   the sky keeps time with the tournament, and the Free Play list.
 - `tour.js` plays whole tournaments: the cutscene, the scoring, the standings,
-  the podium, records and two player mode. `tourbot.js` is its driver. It swaps
+  the podium, records and two to eight player mode. `tourbot.js` is its driver. It swaps
   the eight events for stand-ins with scripted scores.
 
 **Not covered:** how each event plays and scores. Every event used to have its

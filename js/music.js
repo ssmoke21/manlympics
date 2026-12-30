@@ -1,6 +1,7 @@
 /*
   MUSIC - the tunes, written out as notes and played by the same synthesizer
-  that makes the sound effects. There are still no audio files.
+  that makes the sound effects. The exception is Choux Business, which has a
+  real recording: see FILES. It is the only audio file in the game.
 
   HOW A TUNE IS WRITTEN
     Every part is a string with one entry per step, bars separated by |
@@ -114,6 +115,15 @@ ML.music = (function () {
     }
   };
 
+  /*
+     Recordings. `volume` brings one down to sit with everything else, since a
+     finished track is mastered far louder than the synthesizer. If the file is
+     missing or will not play, the tune named in `instead` is used.
+  */
+  var FILES = {
+    emperor: { src: 'audio/the-emperors-final-stand.mp3', volume: 0.28, instead: 'lounge' }
+  };
+
   // scene key -> tune. Anything not listed is a menu.
   var FOR = {
     tournament_intro: 'march',
@@ -121,7 +131,7 @@ ML.music = (function () {
     tournament_standings: 'board', tournament_podium: 'podium', tournament_final: 'podium',
     pouring: 'waltz', groceries: 'tiptoe',
     chopping: 'reel', mowing: 'reel', jaropening: 'reel',
-    grilling: 'lounge', parking: 'lounge', creampuffs: 'lounge'
+    grilling: 'lounge', parking: 'lounge', creampuffs: 'emperor'
   };
   // Events sit under their own sound effects. 1 is as loud as the menus.
   var LEVEL = {
@@ -206,12 +216,76 @@ ML.music = (function () {
     }
   }
 
+  // ------------------------------------------------------------- recordings
+  /*
+     Played with a plain audio element, not through the synthesizer's mixer: a
+     browser silences a file routed that way when the game is opened straight
+     from disk. So volume, mute and stopping are all done by hand here.
+  */
+  var FADE = 0.7;                            // volume change per second
+  var fadedAt = 0;
+  var tracks = {}, broken = {}, starting = {};
+
+  function track(name) {
+    if (!tracks[name] && window.Audio) {
+      var el = new window.Audio(FILES[name].src);
+      el.loop = true;
+      el.preload = 'auto';
+      el.volume = 0;
+      el.addEventListener('error', function () { broken[name] = true; });
+      tracks[name] = el;
+    }
+    if (!tracks[name]) broken[name] = true;
+    return tracks[name];
+  }
+
+  function start(name) {
+    if (starting[name]) return;
+    starting[name] = true;
+    var p = tracks[name].play();
+    if (!p || !p.then) { starting[name] = false; return; }
+    p.then(function () { starting[name] = false; }, function (e) {
+      starting[name] = false;
+      if (e && e.name === 'NotSupportedError') broken[name] = true;
+    });
+  }
+
+  // Brings `name` up to `lv` and fades anything else out. null stops the lot.
+  function stream(name, lv, clock) {
+    var step = Math.max(0, clock - fadedAt) * FADE;
+    fadedAt = clock;
+    for (var k in tracks) {
+      var el = tracks[k], on = (k === name);
+      var to = on && !ML.sfx.isMuted() ? Math.min(1, lv * FILES[k].volume) : 0;
+      if (on && el.paused) start(k);
+      if (el.volume < to) el.volume = Math.min(to, el.volume + step);
+      else if (el.volume > to) el.volume = Math.max(to, el.volume - step);
+      if (!on && !el.paused && el.volume === 0) el.pause();
+    }
+  }
+
+  // The synthesizer runs dry by itself in a hidden tab. A recording does not.
+  if (document.addEventListener) {
+    document.addEventListener('visibilitychange', function () {
+      if (document.hidden) for (var k in tracks) tracks[k].pause();
+    });
+  }
+
   // Called once a frame by the engine with the scene stack.
   function update(scenes) {
     var want = on ? choose(scenes) : null;
     var clock = ML.sfx.clock();                // null until the first keypress
     if (clock === null) return;
+    for (var f in FILES) track(f);             // so it is loaded before it is needed
     var lv = want ? want.level * MUSIC_VOLUME : 0;
+    if (want && FILES[want.name] && broken[want.name]) want.name = FILES[want.name].instead;
+    if (want && FILES[want.name]) {
+      if (want.name !== playing) { playing = want.name; tracks[playing].currentTime = 0; }
+      stream(playing, lv, clock);
+      if (level !== 0) { level = 0; ML.sfx.musicLevel(0); }
+      return;
+    }
+    stream(null, 0, clock);
     if (lv !== level) { level = lv; ML.sfx.musicLevel(lv); }
     if (!want) { playing = null; return; }
     if (want.name !== playing) { playing = want.name; pos = 0; nextAt = clock + 0.08; }
@@ -233,7 +307,7 @@ ML.music = (function () {
   }
 
   return {
-    TUNES: TUNES, FOR: FOR, LEVEL: LEVEL,
+    TUNES: TUNES, FILES: FILES, FOR: FOR, LEVEL: LEVEL,
     parse: parse, choose: choose, update: update, toggle: toggle,
     isOn: function () { return on; },
     current: function () { return playing; }

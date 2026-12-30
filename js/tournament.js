@@ -3,17 +3,20 @@
   TOURNAMENT - the eight events run back to back against the six rivals
   ==========================================================================
 
-  One player or two. With two it is pass-and-play: player one plays the event,
-  hands the keyboard over, player two plays the same event, and only then do the
-  six rivals post their scores. Both humans use the SAME controls - arrows and
-  space - because they never play at the same time, which is also why not one
-  event file needed changing to support a second player.
+  One player, or up to eight. With more than one it is pass-and-play: each
+  person plays the event and hands the keyboard on, and only when everybody has
+  been do the rivals post their scores. Everyone uses the SAME controls - arrows
+  and space - because they never play at the same time, which is also why not one
+  event file needed changing to support more players.
+
+  THE FIELD IS NEVER BIGGER THAN EIGHT. Past two players, people take rivals'
+  places: three play five rivals, eight play none. RIVAL_KEEP says who goes last.
 
   HOW SCORING WORKS
     Every event hands back a raw score out of 1000. Everyone in the field is
-    ranked on that raw score and awarded medal points 10-8-6-5-4-3-2-1. Seven
-    compete with one human, eight with two - which is exactly why the points
-    table runs to eight places.
+    ranked on that raw score and awarded medal points 10-8-6-5-4-3-2-1. Equal
+    scores share the better place. Seven compete with one human, eight with any
+    more - which is exactly why the points table runs to eight places.
 
     Cumulative points are always RECOMPUTED from the stored raw scores rather
     than added up as we go. That matters, because one of the rivals edits his
@@ -49,6 +52,11 @@ ML.tournament = (function () {
       'pouring', 'grilling', 'chopping', 'mowing',
       'jaropening', 'parking', 'creampuffs', 'groceries'
     ],
+
+    // ---- who is in it
+    FIELD: 8,                // competitors at most, people and rivals together
+    RIVAL_KEEP: ['stalin', 'hulk', 'duke', 'arnold', 'hugo', 'butkus'],
+                             // people push rivals out from the END of this list
 
     // ---- results screen
     REVEAL_START: 0.9,       // beat before the first opponent lands
@@ -86,7 +94,7 @@ ML.tournament = (function () {
                              // rival in the game rather than a running joke.
                              // Getting caught does not use the allowance up.
 
-    // ---- names, in the two player game
+    // ---- names, when there is more than one player
     MAX_NAME: 10,            // letters. Any longer and two of them stop fitting
                              // side by side on the event result screen
 
@@ -94,13 +102,45 @@ ML.tournament = (function () {
     PODIUM_STEP: 0.9
   };
 
-  // A second dad, so the two humans are not the same silhouette on the podium.
-  // Registered at load; ML.sprites.init() in main.js bakes it with the rest.
-  if (ML.sprites && ML.sprites.addFigure) {
-    ML.sprites.addFigure('player2', {
+  /*
+     Eight dads, one per seat, each with a colour his name and bar are drawn in
+     and which he is also wearing. Player one is the dad from the title screen,
+     so he has no look here. Never use steel: the players' rows are steel, and a
+     steel bar on one cannot be seen.
+     Registered at load; ML.sprites.init() in main.js bakes them with the rest.
+  */
+  var SEATS = [
+    { sprite: 'player', col: P.ORANGE },
+    { sprite: 'player2', col: P.ACCENT, look: {
       skin: 'e', hair: '1', shirt: '7', shirtAlt: '8', pants: '1',
-      shoe: '0', hat: 'visor', hatColor: 'f', build: 0, beard: true
-    });
+      shoe: '0', hat: 'visor', hatColor: 'f', build: 0, beard: true } },
+    { sprite: 'player3', col: P.GRASS, look: {
+      skin: 'a', hair: '1', shirt: '8', shirtAlt: '4', pants: '2',
+      shoe: '1', hat: 'beanie', hatColor: '8', build: 1, beard: true } },
+    { sprite: 'player4', col: P.SKY, look: {
+      skin: 'e', hair: 'c', shirt: '5', shirtAlt: '4', pants: 'b',
+      shoe: '9', hat: 'cap', hatColor: '5', build: -1 } },
+    { sprite: 'player5', col: P.AMBER, look: {
+      skin: 'b', hair: '1', shirt: '1', shirtAlt: 'c', pants: '6',
+      shoe: '9', hat: 'hardhat', hatColor: 'c', build: 1, mustache: true } },
+    { sprite: 'player6', col: P.CREAM, look: {
+      skin: 'e', hair: '4', shirt: '4', shirtAlt: '6', pants: '2',
+      shoe: '1', hat: 'none', build: 0, beard: true } },
+    { sprite: 'player7', col: P.WOOD_LIGHT, look: {
+      skin: 'a', hair: '0', shirt: 'b', shirtAlt: '9', pants: '9',
+      shoe: '0', hat: 'visor', hatColor: 'b', build: 2, mustache: true } },
+    { sprite: 'player8', col: P.SKY_DEEP, look: {
+      skin: 'e', hair: '3', shirt: '6', shirtAlt: '3', pants: '1',
+      shoe: '0', hat: 'bald', build: 0, brow: true } }
+  ];
+  if (ML.sprites && ML.sprites.addFigure) {
+    for (var si = 1; si < SEATS.length; si++) ML.sprites.addFigure(SEATS[si].sprite, SEATS[si].look);
+  }
+
+  // The rivals who still have a place once `people` have taken theirs.
+  function rivalsFor(people) {
+    var keep = CONFIG.RIVAL_KEEP.slice(0, Math.max(0, CONFIG.FIELD - people));
+    return ML.opponents.roster.filter(function (o) { return keep.indexOf(o.id) >= 0; });
   }
 
   // ------------------------------------------------------------------ state
@@ -119,19 +159,20 @@ ML.tournament = (function () {
     for (i = 0; i < humans.length; i++) {
       out.push({ id: humans[i], name: humanName(i), isPlayer: true, seat: i });
     }
-    var r = ML.opponents.roster;
+    var r = rivalsFor(humans.length);
     for (i = 0; i < r.length; i++) {
       out.push({ id: r[i].id, name: r[i].name, isPlayer: false });
     }
     return out;
   }
 
-  // names is only used with two players, and either may be left out.
+  // names is only used with more than one player, and any may be left out.
   function begin(players, names) {
-    var n = (players === 2) ? 2 : 1;
+    var n = ML.clamp(players | 0, 1, SEATS.length), seats = [];
+    for (var s = 0; s < n; s++) seats.push('p' + (s + 1));
     state = {
       players: n,
-      humans: n === 2 ? ['p1', 'p2'] : ['p1'],
+      humans: seats,
       names: names || [],
       turn: 0,                 // which human is at the keyboard
       round: 0,
@@ -152,7 +193,11 @@ ML.tournament = (function () {
       state.recs[c[i].id] = [];
     }
     if (ML.cutscene && ML.cutscene.introScene) {
-      ML.engine.replace(ML.cutscene.introScene({ players: n, then: launchNext }));
+      ML.engine.replace(ML.cutscene.introScene({
+        people: SEATS.slice(0, n).map(function (q) { return q.sprite; }),
+        rivals: rivalsFor(n),
+        then: launchNext
+      }));
     } else {
       launchNext();
     }
@@ -193,6 +238,7 @@ ML.tournament = (function () {
     state.rolled[r] = true;
     var rolled = ML.opponents.generateAll(state.order[r], r);
     for (var i = 0; i < rolled.length; i++) {
+      if (!state.raw[rolled[i].id]) continue;          // somebody has his place
       state.raw[rolled[i].id][r] = rolled[i].score;
       state.flags[rolled[i].id][r] = rolled[i].flags || {};
     }
@@ -210,8 +256,9 @@ ML.tournament = (function () {
     }
     rows.sort(function (a, b) { return b.score - a.score; });
     for (var j = 0; j < rows.length; j++) {
-      rows[j].place = j + 1;
-      rows[j].points = CONFIG.MEDAL_POINTS[j] === undefined ? 0 : CONFIG.MEDAL_POINTS[j];
+      // equal scores share the place, or whoever sat down first would win ties
+      rows[j].place = (j && rows[j].score === rows[j - 1].score) ? rows[j - 1].place : j + 1;
+      rows[j].points = CONFIG.MEDAL_POINTS[rows[j].place - 1] || 0;
     }
     return rows;
   }
@@ -272,7 +319,10 @@ ML.tournament = (function () {
       : place === 3 ? 'medal_bronze' : null;
   }
 
-  function seatColour(seat) { return seat === 1 ? P.ORANGE : P.ACCENT; }
+  // On your own you are simply highlighted. Seats only mean something in company.
+  function seatColour(seat) {
+    return (state && state.players === 1) ? P.ACCENT : SEATS[seat].col;
+  }
 
   // A short word for whatever dramatic thing opponents.js flagged.
   function noteFor(flags) {
@@ -285,19 +335,21 @@ ML.tournament = (function () {
 
   // ========================================================= WHO IS PLAYING
   /*
-     Two players only: each types a name before the opening scene. Leaving it
-     blank is fine and gives PLAYER 1 or PLAYER 2. Names are remembered on this
-     machine, and a remembered one is shown selected, so Enter keeps it and
-     typing replaces it.
-  */
-  var NAME_KEY = 'ml_name_';
+     Pass and play only: how many of you there are, then a name each, before the
+     opening scene. The screen shows the whole field of eight, so adding a player
+     visibly takes a rival's place.
 
-  function savedName(i) {
-    try { return cleanName(window.localStorage.getItem(NAME_KEY + (i + 1)) || ''); }
-    catch (e) { return ''; }
+     Leaving a name blank is fine and gives PLAYER 1, PLAYER 2 and so on. The
+     number and the names are remembered on this machine, and a remembered name
+     is shown selected, so Enter keeps it and typing replaces it.
+  */
+  var NAME_KEY = 'ml_name_', COUNT_KEY = 'ml_players';
+
+  function recall(key) {
+    try { return window.localStorage.getItem(key) || ''; } catch (e) { return ''; }
   }
-  function saveName(i, name) {
-    try { window.localStorage.setItem(NAME_KEY + (i + 1), name); } catch (e) { /* fine */ }
+  function remember(key, value) {
+    try { window.localStorage.setItem(key, String(value)); } catch (e) { /* fine */ }
   }
 
   // Only what the font can draw. Accents come off rather than losing the letter.
@@ -309,17 +361,24 @@ ML.tournament = (function () {
   }
 
   function nameScene() {
-    var t = 0, seat = 0, clash = '';
-    var names = [savedName(0), savedName(1)];
+    var t = 0, clash = '';
+    var count = ML.clamp(parseInt(recall(COUNT_KEY), 10) || 2, 2, SEATS.length);
+    var seat = -1;                        // -1 while you are still choosing how many
+    var names = SEATS.map(function (q, i) { return cleanName(recall(NAME_KEY + (i + 1))); });
     var selected = true;                  // a remembered name, not yet touched
 
     function finalName(i) { return names[i].trim() || defaultName(i); }
 
     function takenBy(name) {
-      if (seat === 1 && name === finalName(0)) return true;
-      var r = ML.opponents.roster;
-      for (var i = 0; i < r.length; i++) if (r[i].name === name) return true;
+      var i, r = rivalsFor(count);
+      for (i = 0; i < seat; i++) if (finalName(i) === name) return true;
+      for (i = 0; i < r.length; i++) if (r[i].name === name) return true;
       return false;
+    }
+
+    function setCount(n) {
+      n = ML.clamp(n, 2, SEATS.length);
+      if (n !== count) { count = n; ML.sfx.play('blip'); }
     }
 
     function type(ch) {
@@ -335,6 +394,68 @@ ML.tournament = (function () {
       if (names[seat] !== was) ML.sfx.play('tick');
     }
 
+    function updateCount(keys) {
+      if (ML.input.justPressed('left') || ML.input.justPressed('down')) setCount(count - 1);
+      if (ML.input.justPressed('right') || ML.input.justPressed('up')) setCount(count + 1);
+      for (var i = 0; i < keys.length; i++) {
+        if (keys[i] >= '2' && keys[i] <= '8') setCount(+keys[i]);
+      }
+      if (ML.input.justPressed('escape')) {
+        ML.sfx.play('back');
+        ML.engine.replace(ML.ui.modeScene());
+      } else if (ML.input.justPressed('enter')) {
+        ML.sfx.play('confirm');
+        remember(COUNT_KEY, count);
+        seat = 0;
+        selected = true;
+      }
+    }
+
+    function updateName(keys) {
+      for (var i = 0; i < keys.length; i++) type(keys[i]);
+
+      if (ML.input.justPressed('escape')) {
+        ML.sfx.play('back');
+        clash = '';
+        seat--;                           // back past the first is how many again
+        selected = true;
+        return;
+      }
+      if (!ML.input.justPressed('enter')) return;
+
+      var name = finalName(seat);
+      if (takenBy(name)) { clash = name + ' IS ALREADY PLAYING'; ML.sfx.play('back'); return; }
+      names[seat] = names[seat].trim();
+      remember(NAME_KEY + (seat + 1), names[seat]);
+      ML.sfx.play('confirm');
+      if (seat < count - 1) { seat++; selected = true; return; }
+      var all = [];
+      for (i = 0; i < count; i++) all.push(finalName(i));
+      begin(count, all);
+    }
+
+    function drawSeat(ctx, i, cx, y) {
+      var up = (i === seat), text = names[i], col = SEATS[i].col;
+      var bob = up || seat < 0 ? Math.floor(t * 3 + i) % 2 : 0;
+      ML.drawSprite(SEATS[i].sprite + '_idle' + bob, cx - 12, y, null, ctx);
+      ML.engine.rect(cx - 35, y + 34, 70, 13, P.INK, ctx);
+      ML.engine.frameRect(cx - 35, y + 34, 70, 13, up || seat < 0 ? col : P.GRAY, ctx);
+
+      var wide = ML.font.width(text || defaultName(i));
+      var left = Math.round(cx - wide / 2), ty = y + 37;
+      if (!text) {
+        ML.font.drawText(defaultName(i), left, ty, i < seat ? col : P.GRAY, ctx);
+      } else if (up && selected) {
+        ML.engine.rect(left - 2, ty - 1, wide + 4, 9, col, ctx);
+        ML.font.drawText(text, left, ty, P.INK, ctx);
+      } else {
+        ML.font.drawText(text, left, ty, i <= seat ? col : P.GRAY, ctx);
+      }
+      if (up && !(text && selected) && Math.floor(t * 2.5) % 2 === 0) {
+        ML.engine.rect(text ? left + wide + 1 : left - 3, ty - 1, 1, 9, P.CREAM, ctx);
+      }
+    }
+
     return {
       key: 'names',
       enter: function () { ML.engine.clearParticles(); ML.input.textMode(true); },
@@ -342,62 +463,38 @@ ML.tournament = (function () {
 
       update: function (dt) {
         t += dt;
-        var keys = ML.input.typed();
-        for (var i = 0; i < keys.length; i++) type(keys[i]);
-
-        if (ML.input.justPressed('escape')) {
-          ML.sfx.play('back');
-          clash = '';
-          if (seat === 0) { ML.engine.replace(ML.ui.modeScene()); return; }
-          seat = 0;
-          selected = true;
-          return;
-        }
-        if (!ML.input.justPressed('enter')) return;
-
-        var name = finalName(seat);
-        if (takenBy(name)) { clash = name + ' IS ALREADY PLAYING'; ML.sfx.play('back'); return; }
-        names[seat] = names[seat].trim();
-        saveName(seat, names[seat]);
-        ML.sfx.play('confirm');
-        if (seat === 0) { seat = 1; selected = true; return; }
-        begin(2, [finalName(0), finalName(1)]);
+        if (seat < 0) updateCount(ML.input.typed());
+        else updateName(ML.input.typed());
       },
 
       draw: function (ctx) {
         ML.ui.backdrop(ctx, t, 124);
         ML.ui.dither(ctx);
-        panel(ctx, 30, 20, 260, 124);
-        ML.font.drawTextCentered('WHO IS PLAYING?', W / 2, 28, P.AMBER, ctx);
-        ML.engine.rect(40, 38, 240, 1, P.GRAY, ctx);
+        panel(ctx, 6, 4, 308, 142);
+        ML.font.drawTextCentered(seat < 0 ? 'HOW MANY PLAYERS?   < ' + count + ' >' : 'WHO IS PLAYING?',
+          W / 2, 10, P.AMBER, ctx);
+        ML.engine.rect(16, 20, 288, 1, P.GRAY, ctx);
 
-        for (var i = 0; i < 2; i++) {
-          var cx = i === 0 ? 95 : 225, up = (i === seat), text = names[i];
-          var bob = up ? Math.floor(t * 3) % 2 : 0;
-          ML.drawSprite((i === 1 ? 'player2' : 'player') + '_idle' + bob, cx - 12, 48, null, ctx);
-
-          ML.engine.rect(cx - 38, 86, 76, 15, P.INK, ctx);
-          ML.engine.frameRect(cx - 38, 86, 76, 15, up ? seatColour(i) : P.GRAY, ctx);
-
-          var wide = ML.font.width(text || defaultName(i));
-          var left = Math.round(cx - wide / 2);
-          if (!text) {
-            ML.font.drawText(defaultName(i), left, 90, P.GRAY, ctx);
-          } else if (up && selected) {
-            ML.engine.rect(left - 2, 88, wide + 4, 11, seatColour(i), ctx);
-            ML.font.drawText(text, left, 90, P.INK, ctx);
-          } else {
-            ML.font.drawText(text, left, 90, i <= seat ? seatColour(i) : P.GRAY, ctx);
-          }
-          if (up && !(text && selected) && Math.floor(t * 2.5) % 2 === 0) {
-            ML.engine.rect(text ? left + wide + 1 : left - 3, 89, 1, 9, P.CREAM, ctx);
-          }
+        var rivals = rivalsFor(count);
+        for (var i = 0; i < CONFIG.FIELD; i++) {
+          var cx = 46 + (i % 4) * 76, y = i < 4 ? 26 : 79;
+          if (i < count) { drawSeat(ctx, i, cx, y); continue; }
+          var o = rivals[i - count];
+          if (!o) continue;
+          ML.drawSprite(o.id + '_idle0', cx - 12, y, null, ctx);
+          ML.font.drawTextCentered(o.id.toUpperCase(), cx, y + 37, P.GRAY, ctx);
         }
 
-        ML.font.drawTextCentered(clash || (seat === 0 ? 'FIRST PLAYER, TYPE YOUR NAME'
-          : 'SECOND PLAYER, TYPE YOUR NAME'), W / 2, 112, clash ? P.ORANGE : P.CREAM, ctx);
-        ML.font.drawTextCentered('UP TO ' + CONFIG.MAX_NAME + ' LETTERS', W / 2, 126, P.STEEL, ctx);
-        ML.font.drawTextShadowCentered('ENTER WHEN DONE.  ESC GOES BACK.', W / 2, 160, P.CREAM, ctx);
+        var line = clash;
+        if (!line && seat >= 0) line = 'PLAYER ' + (seat + 1) + ', TYPE YOUR NAME';
+        if (!line) {
+          line = count + ' PLAYERS, ' + (rivals.length === 0 ? 'NO RIVALS. JUST YOU LOT.'
+            : rivals.length + (rivals.length === 1 ? ' RIVAL' : ' RIVALS'));
+        }
+        ML.font.drawTextCentered(line, W / 2, 133, clash ? P.ORANGE : P.CREAM, ctx);
+        ML.font.drawTextShadowCentered(
+          seat < 0 ? 'LEFT AND RIGHT CHANGE IT.  ENTER WHEN DONE.' : 'ENTER WHEN DONE.  ESC GOES BACK.',
+          W / 2, 160, P.CREAM, ctx);
       }
     };
   }
@@ -405,9 +502,9 @@ ML.tournament = (function () {
   // ============================================== THE HOOK FROM THE EVENTS
   /*
      Every event ends by calling ML.ui.resultsScene, which routes here when a
-     tournament is running. With two players this is where the keyboard changes
-     hands: the first human's score is banked and the same event is set up
-     again, and only when the last human has played do the rivals post.
+     tournament is running. With more than one player this is where the keyboard
+     changes hands: that score is banked and the same event is set up again, and
+     only when the last human has played do the rivals post.
   */
   function eventResultScene(payload, rec) {
     var id = state.humans[state.turn];
@@ -520,7 +617,7 @@ ML.tournament = (function () {
         if (!saxPlayed && t >= allInAt) {
           saxPlayed = true;
           if (placeOf.duke <= 3) ML.sfx.play('sax_riff');   // his party trick
-          else if (placeOf.p1 === 1 || placeOf.p2 === 1) ML.sfx.play('fanfare');
+          else if (ranked[0].isPlayer) ML.sfx.play('fanfare');
         }
 
         if (ML.input.justPressed('escape')) { ML.engine.push(ML.ui.pauseScene()); return; }
@@ -549,6 +646,7 @@ ML.tournament = (function () {
           var st = isPlayer ? 'shown' : revealState(i - humanCount);
 
           if (isPlayer) ML.engine.rect(14, y - 2, 292, 10, P.STEEL, ctx);
+          if (isPlayer && humanCount > 1) ML.engine.rect(10, y - 2, 3, 10, seatColour(c.seat), ctx);
 
           ML.font.drawText(c.name, 30, y, isPlayer ? P.INK : P.CREAM, ctx);
 
@@ -571,6 +669,10 @@ ML.tournament = (function () {
                 var note = noteFor(state.flags[c.id][r]);
                 if (note) ML.font.drawText(note.text, 244, y, note.col, ctx);
               }
+              // two people get their points spelled out underneath; more do not fit
+              if (humanCount > 2) {
+                rightText('+' + pointsOf[c.id], 304, y, isPlayer ? P.INK : P.AMBER, ctx);
+              }
             }
           }
         }
@@ -582,6 +684,17 @@ ML.tournament = (function () {
             ML.font.drawTextCentered(
               'YOU FINISHED ' + ordinal(placeOf.p1) + '   PLUS ' + pointsOf.p1 + ' POINTS',
               W / 2, 146, placeOf.p1 <= 3 ? P.ACCENT : P.CREAM, ctx);
+          } else if (humanCount > 2) {
+            var top = null, shared = false;
+            for (i = 0; i < ranked.length; i++) {
+              if (!ranked[i].isPlayer) continue;
+              if (!top) top = ranked[i];
+              else if (ranked[i].place === top.place) shared = true;
+            }
+            ML.font.drawTextCentered(shared ? 'DEAD HEAT'
+              : top.place === 1 ? top.name + ' TAKES THE EVENT'
+                : 'BEST OF THE PLAYERS: ' + top.name,
+            W / 2, 148, shared ? P.CREAM : seatColour(top.seat), ctx);
           } else {
             ML.font.drawTextCentered(
               humanName(0) + ' ' + ordinal(placeOf.p1) + ' PLUS ' + pointsOf.p1,
@@ -592,7 +705,8 @@ ML.tournament = (function () {
             var lead = placeOf.p1 < placeOf.p2 ? humanName(0) + ' TAKES THE EVENT'
               : placeOf.p2 < placeOf.p1 ? humanName(1) + ' TAKES THE EVENT' : 'DEAD HEAT';
             ML.font.drawTextCentered(lead, W / 2, 155,
-              placeOf.p1 < placeOf.p2 ? seatColour(0) : seatColour(1), ctx);
+              placeOf.p1 === placeOf.p2 ? P.CREAM
+                : placeOf.p1 < placeOf.p2 ? seatColour(0) : seatColour(1), ctx);
           }
           if (Math.floor(t * 1.6) % 2 === 0) {
             ML.font.drawTextCentered('PRESS ENTER', W / 2, 166, P.AMBER, ctx);
@@ -633,7 +747,7 @@ ML.tournament = (function () {
     var reviseAt = null, revision = null, flickerFrame = -1, windowFrames = -1;
     var verdict = null;                      // 'caught' | 'stood'
     var frame = 0;
-    if (!isFinal && state.round >= 1
+    if (!isFinal && state.round >= 1 && state.raw.stalin
       && state.revisions < CONFIG.REVISE_MAX_PER_RUN
       && Math.random() < CONFIG.REVISE_CHANCE) {
       var options = [];
@@ -742,6 +856,7 @@ ML.tournament = (function () {
           var flicker = (flickerFrame >= 0 && row.id === 'stalin'
             && frame >= flickerFrame && frame < flickerFrame + CONFIG.REVISE_FLICKER);
           if (row.isPlayer) ML.engine.rect(14, y - 3, 292, 14, P.STEEL, ctx);
+          if (row.isPlayer && state.players > 1) ML.engine.rect(10, y - 3, 3, 14, seatColour(row.seat), ctx);
           else if (flicker) ML.engine.rect(14, y - 3, 292, 14, P.WOOD_DARK, ctx);
 
           var place = i + 1;
@@ -802,7 +917,7 @@ ML.tournament = (function () {
 
     function rowFor(place) { return top3[place - 1]; }
     function spriteFor(row) {
-      var base = row.isPlayer ? (row.seat === 1 ? 'player2' : 'player') : row.id;
+      var base = row.isPlayer ? SEATS[row.seat].sprite : row.id;
       // Arnold flexes. Everyone else just enjoys it.
       if (row.id === 'arnold') return base + (Math.floor(t * 4) % 2 ? '_strain' : '_win');
       return base + '_win';
@@ -813,9 +928,10 @@ ML.tournament = (function () {
       enter: function () {
         ML.engine.clearParticles();
         ML.sfx.play('crowd_cheer');
-        // The best-placed human is what goes on the board. With two players
-        // that is a shared household record, which is the point of it.
-        if (ML.records) {
+        // The best-placed human is what goes on the board. With several players
+        // that is a shared household record, which is the point of it. With no
+        // rivals left somebody was always going to win, so that does not count.
+        if (ML.records && rivalsFor(state.players).length) {
           var bestHuman = null;
           for (var i = 0; i < finalTable.length; i++) {
             if (finalTable[i].isPlayer) { bestHuman = finalTable[i]; break; }
@@ -877,7 +993,7 @@ ML.tournament = (function () {
 
           ML.font.drawTextShadowCentered(row.name, s.cx, GROUND + 4,
             row.isPlayer ? seatColour(row.seat) : P.CREAM, ctx);
-          ML.font.drawTextShadowCentered(row.points + ' PTS', s.cx, GROUND + 14, P.STEEL, ctx);
+          ML.font.drawTextShadowCentered(row.points + ' PTS', s.cx, GROUND + 12, P.STEEL, ctx);
         }
 
         ML.engine.drawParticles(ctx);
@@ -895,7 +1011,7 @@ ML.tournament = (function () {
               W / 2, 36, P.ACCENT, ctx);
           }
           if (Math.floor(t * 1.6) % 2 === 0) {
-            ML.font.drawTextShadowCentered('PRESS ENTER', W / 2, 170, P.AMBER, ctx);
+            ML.font.drawTextShadowCentered('PRESS ENTER', W / 2, 172, P.AMBER, ctx);
           }
         }
       }
@@ -927,13 +1043,13 @@ ML.tournament = (function () {
     if (!best) return '';
     var last = (state.round === state.order.length - 1);
     if (best.place === 1) {
-      if (state.players === 2) return best.name + (last ? ' LEADS. ONE TO GO.' : ' IS TOP OF THE TABLE.');
+      if (state.players > 1) return best.name + (last ? ' LEADS. ONE TO GO.' : ' IS TOP OF THE TABLE.');
       return last ? 'TOP OF THE TABLE. ONE TO GO.' : 'YOU ARE TOP OF THE TABLE.';
     }
     var gap = table[0].points - best.points;
     if (best.place === table.length) return 'SOMEBODY HAS TO BE LAST.';
     if (gap <= 6) {
-      return (state.players === 2 ? best.name + ' IS ' : '') + gap + ' POINTS OFF THE LEAD.';
+      return (state.players > 1 ? best.name + ' IS ' : '') + gap + ' POINTS OFF THE LEAD.';
     }
     if (last) return 'LAST EVENT OF THE DAY.';
     return table[0].name + ' LEADS BY ' + gap + '.';
@@ -964,7 +1080,7 @@ ML.tournament = (function () {
         // A solid band along the bottom, and the open sky above it. This is the
         // one screen between events with nothing else to look at, so it is where
         // you notice how far the sun has got.
-        var h = state.players === 2 ? 108 : 96, top = H - h - 4;
+        var h = state.players > 1 ? 108 : 96, top = H - h - 4;
         ML.engine.rect(0, top, W, h, P.CHARCOAL, ctx);
         ML.engine.rect(0, top, W, 1, P.CREAM, ctx);
         ML.engine.rect(0, top + h - 1, W, 1, P.CREAM, ctx);
@@ -978,7 +1094,7 @@ ML.tournament = (function () {
           ML.engine.rect(60, top + 70, 200, 1, P.GRAY, ctx);
           ML.font.drawTextCentered(standing, W / 2, top + 78, P.STEEL, ctx);
         }
-        if (state.players === 2) {
+        if (state.players > 1) {
           ML.font.drawTextCentered(humanName(0) + ' GOES FIRST', W / 2, top + 92, seatColour(0), ctx);
         }
       }
@@ -989,6 +1105,8 @@ ML.tournament = (function () {
     CONFIG: CONFIG,
     begin: begin,
     nameScene: nameScene,
+    rivalsFor: rivalsFor,
+    SEATS: SEATS,
     active: active,
     abandon: abandon,
     snapshot: snapshot,
